@@ -105,21 +105,21 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
 
         ActingGame.Phase.REVEAL -> Page("الكلمة") {
             Text(
-                "${g.teamName(g.turnTeam)} — الممثل بس اللي يشوف",
+                "${g.teamName(g.turnTeam)} — الفريق ده بس اللي يخربش ويشوف",
                 fontSize = 17.sp,
                 textAlign = TextAlign.Center
             )
-            WordCard {
+            ScratchCard(onRevealed = {}) {
                 Text(g.word?.category ?: "تمثيل", fontSize = 16.sp, color = Orange)
                 Text(
                     g.word?.text ?: "",
-                    fontSize = 44.sp,
+                    fontSize = 42.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center
                 )
             }
             Text(
-                "متخليش حد من الفريق التاني يشوف الكلمة.",
+                "الفريق اللي بيمثل بس هو اللي يخربش الكارت. متخليش حد من الفريق التاني يشوف.",
                 fontSize = 15.sp,
                 color = Color(0xFFC9CFEA),
                 textAlign = TextAlign.Center

@@ -25,23 +25,19 @@ fun LettersConfigScreen(players: List<String>, onStart: (LettersGame) -> Unit) {
         WordCard {
             Text("لعبة ستوب", fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text(
-                "• كل جولة بيطلع سؤال عشوائي: خانة + حرف.",
+                "• اللعبة بتختار حكم عشوائي كل جولة.",
                 fontSize = 16.sp
             )
             Text(
-                "• مثال: حيوان بحرف «س».",
+                "• الحكم هو اللي يسأل السؤال: خانة + حرف (مثال: حيوان بحرف «س»).",
                 fontSize = 16.sp
             )
             Text(
-                "• كل اللاعبين يجاوبوا نفس السؤال في نفس الوقت.",
+                "• كل اللاعبين يجاوبوا، والحكم يدوس «جاوب» جنب أول واحد جاوب صح.",
                 fontSize = 16.sp
             )
             Text(
-                "• أول واحد يجاوب صح تختار اسمه، وياخد ${LettersGame.POINT_PER_ANSWER} نقط.",
-                fontSize = 16.sp
-            )
-            Text(
-                "• أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب.",
+                "• كل إجابة صح = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 16.sp
             )
         }
@@ -93,6 +89,7 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
 
     when (g.phase) {
         LettersGame.Phase.READY -> Page("الجولة ${g.round}") {
+            JudgeBadge(g.players[g.judge])
             Text(
                 "سؤال عشوائي — خانة + حرف",
                 fontSize = 16.sp,
@@ -109,50 +106,51 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
                 )
             }
             Text(
-                "كل اللاعبين يجاوبوا نفس السؤال.\n" +
-                    "أول واحد يجاوب صح تختار اسمه، وكل إجابة = " +
-                    "${LettersGame.POINT_PER_ANSWER} نقط.\n" +
-                    "أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب.",
+                "الحكم يسأل السؤال، وكل اللاعبين يجاوبوا.\n" +
+                    "أول واحد يجاوب صح، الحكم يدوس «جاوب» جنبه.\n" +
+                    "كل إجابة = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 15.sp,
                 color = Color(0xFFC9CFEA),
                 textAlign = TextAlign.Center
             )
             Big("يلا نبدأ", enabled = !spinning) { g.beginRace() }
-            PlayerScores(g)
+            PlayerScores(g, showAnswer = false)
         }
 
-        LettersGame.Phase.RACE -> {
-            var stopPressed by remember { mutableStateOf(false) }
-            Page("ستوب!") {
-                QuestionReel(reelCategory, reelLetter, spinning)
-                Text(
-                    "أول واحد يجاوب السؤال صح يقول «ستوب».",
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center
-                )
-                if (!stopPressed) {
-                    Big("ستوب! مين جاوب الأول؟", container = Red, content = Color.White) {
-                        stopPressed = true
-                    }
-                } else {
-                    Text(
-                        "اختار اللي جاوب صح الأول",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Gold
-                    )
-                    PlayerPickGrid(g) { g.score(it) }
-                    TextButton({ stopPressed = false }) {
-                        Text("رجوع", color = Gold)
-                    }
-                }
-                PlayerScores(g)
-            }
+        LettersGame.Phase.RACE -> Page("السؤال") {
+            JudgeBadge(g.players[g.judge])
+            QuestionReel(reelCategory, reelLetter, spinning)
+            Text(
+                "الحكم يسأل السؤال. أول واحد يجاوب صح، اضغط «جاوب» جنبه.",
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center
+            )
+            PlayerScores(g, showAnswer = true)
         }
 
         LettersGame.Phase.FINISHED -> Page("النتيجة") {
             Text("بنجهز النتيجة...", fontSize = 20.sp)
         }
+    }
+}
+
+@Composable
+private fun JudgeBadge(name: String) {
+    Row(
+        Modifier
+            .background(Navy, RoundedCornerShape(16.dp))
+            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("🧑‍⚖️", fontSize = 20.sp)
+        Text(
+            "الحكم: $name",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Gold
+        )
     }
 }
 
@@ -212,55 +210,26 @@ private fun QuestionReel(category: String, letter: String, spinning: Boolean) {
 }
 
 @Composable
-private fun PlayerPickGrid(g: LettersGame, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        g.players.indices.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { index ->
-                    Button(
-                        onClick = { onPick(index) },
-                        modifier = Modifier.weight(1f).height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Navy,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            g.players[index],
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerScores(g: LettersGame) {
+private fun PlayerScores(g: LettersGame, showAnswer: Boolean) {
     Text("اللاعبين", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
     g.players.forEachIndexed { index, name ->
         val score = g.scores[index]
+        val isJudge = index == g.judge
         Row(
             Modifier.fillMaxWidth()
                 .background(Cream, RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Avatar(index, 38.dp)
+            Avatar(index, 36.dp)
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     name,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Ink,
                     maxLines = 1,
@@ -275,10 +244,30 @@ private fun PlayerScores(g: LettersGame) {
             }
             Text(
                 "$score",
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Black,
                 color = Ink
             )
+            when {
+                isJudge -> Text(
+                    "حكم",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Orange
+                )
+                showAnswer -> Button(
+                    onClick = { g.score(index) },
+                    modifier = Modifier.height(38.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Green,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("جاوب", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

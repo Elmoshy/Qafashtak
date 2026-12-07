@@ -22,6 +22,8 @@ class LettersGame(val players: List<String>) {
         private set
     var letter by mutableStateOf(randomLetter())
         private set
+    var judge by mutableIntStateOf(players.indices.random())
+        private set
     var lastScorer by mutableStateOf<Int?>(null)
         private set
     var lastPoints by mutableIntStateOf(0)
@@ -37,7 +39,7 @@ class LettersGame(val players: List<String>) {
 
     /** The host taps the player who answered the current question first. */
     fun score(player: Int) {
-        if (phase != Phase.RACE || player !in players.indices) return
+        if (phase != Phase.RACE || player !in players.indices || player == judge) return
 
         scores[player] = scores[player] + POINT_PER_ANSWER
         lastScorer = player
@@ -50,9 +52,14 @@ class LettersGame(val players: List<String>) {
             round++
             category = nextCategory(category)
             letter = nextLetter(letter)
+            judge = nextJudge(judge)
             phase = Phase.READY
         }
     }
+
+    private fun nextJudge(current: Int): Int =
+        players.indices.filter { it != current }.random()
+
 
     companion object {
         const val MIN_PLAYERS = 2

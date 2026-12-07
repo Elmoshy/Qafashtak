@@ -35,7 +35,7 @@ sealed interface Screen {
     data class QPlay(val g: QarebtGame) : Screen
     data class ActingConfig(val players: List<String>) : Screen
     data class ActingPlay(val g: ActingGame) : Screen
-    data class LettersConfig(val players: List<String>) : Screen
+    data class LettersConfig(val players: List<String>, val excludedJudge: Int? = null) : Screen
     data class LettersPlay(val g: LettersGame) : Screen
     data object Words : Screen
     data class Result(val title: String, val body: String, val replay: Screen?) : Screen
@@ -91,7 +91,7 @@ fun App() {
             is Screen.QPlay -> QPlayScreen(s.g) { screen = it }
             is Screen.ActingConfig -> ActingConfigScreen(s.players) { screen = Screen.ActingPlay(it) }
             is Screen.ActingPlay -> ActingPlayScreen(s.g) { screen = it }
-            is Screen.LettersConfig -> LettersConfigScreen(s.players) { screen = Screen.LettersPlay(it) }
+            is Screen.LettersConfig -> LettersConfigScreen(s.players, s.excludedJudge) { screen = Screen.LettersPlay(it) }
             is Screen.LettersPlay -> LettersPlayScreen(s.g) { screen = it }
             is Screen.Result -> ResultScreen(s, onHome = { screen = Screen.Home }, onReplay = { screen = it })
         }

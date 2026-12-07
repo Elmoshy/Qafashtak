@@ -19,13 +19,17 @@ import com.qafashtak.letters.LettersGame
 import kotlinx.coroutines.delay
 
 @Composable
-fun LettersConfigScreen(players: List<String>, onStart: (LettersGame) -> Unit) {
+fun LettersConfigScreen(players: List<String>, excludedJudge: Int? = null, onStart: (LettersGame) -> Unit) {
     Page("إعداد الحروف") {
         Text("عدد اللاعبين ${players.size}", fontSize = 18.sp)
         WordCard {
             Text("لعبة ستوب", fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text(
-                "• اللعبة بتختار حكم عشوائي كل جولة.",
+                "• اللعبة بتختار حكم عشوائي مرة واحدة بس للدور كله.",
+                fontSize = 16.sp
+            )
+            Text(
+                "• الحكم بيفضل ثابت لحد ما حد يوصل ${LettersGame.TARGET} نقطة، وبعد كده في الدور الجديد اللعبة بتختار حكم عشوائي تاني.",
                 fontSize = 16.sp
             )
             Text(
@@ -48,7 +52,7 @@ fun LettersConfigScreen(players: List<String>, onStart: (LettersGame) -> Unit) {
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
-        Big("ابدأ") { onStart(LettersGame(players)) }
+        Big("ابدأ") { onStart(LettersGame(players, excludedJudge)) }
     }
 }
 
@@ -64,7 +68,7 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
                     Screen.Result(
                         "${g.players[winner]} كسب 🏆",
                         body,
-                        Screen.LettersConfig(g.players)
+                        Screen.LettersConfig(g.players, g.judge)
                     )
                 )
             }
@@ -88,44 +92,26 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
     }
 
     when (g.phase) {
-        LettersGame.Phase.READY -> Page("الجولة ${g.round}") {
+        LettersGame.Phase.PLAYING -> Page("الحروف") {
             JudgeBadge(g.players[g.judge])
-            Text(
-                "سؤال عشوائي — خانة + حرف",
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center
-            )
             QuestionReel(reelCategory, reelLetter, spinning)
             g.lastScorer?.let { scorer ->
                 Text(
                     "${g.players[scorer]} خد +${g.lastPoints} ✅",
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = Green,
                     textAlign = TextAlign.Center
                 )
             }
             Text(
-                "الحكم يسأل السؤال، وكل اللاعبين يجاوبوا.\n" +
-                    "أول واحد يجاوب صح، الحكم يدوس «جاوب» جنبه.\n" +
+                "الحكم يسأل السؤال. أول واحد يجاوب صح، الحكم يدوس «جاوب» جنبه. " +
                     "كل إجابة = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 15.sp,
                 color = Color(0xFFC9CFEA),
                 textAlign = TextAlign.Center
             )
-            Big("يلا نبدأ", enabled = !spinning) { g.beginRace() }
-            PlayerScores(g, showAnswer = false)
-        }
-
-        LettersGame.Phase.RACE -> Page("السؤال") {
-            JudgeBadge(g.players[g.judge])
-            QuestionReel(reelCategory, reelLetter, spinning)
-            Text(
-                "الحكم يسأل السؤال. أول واحد يجاوب صح، اضغط «جاوب» جنبه.",
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center
-            )
-            PlayerScores(g, showAnswer = true)
+            PlayerScores(g, enabled = !spinning)
         }
 
         LettersGame.Phase.FINISHED -> Page("النتيجة") {
@@ -210,7 +196,7 @@ private fun QuestionReel(category: String, letter: String, spinning: Boolean) {
 }
 
 @Composable
-private fun PlayerScores(g: LettersGame, showAnswer: Boolean) {
+private fun PlayerScores(g: LettersGame, enabled: Boolean) {
     Text("اللاعبين", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
     g.players.forEachIndexed { index, name ->
         val score = g.scores[index]
@@ -248,15 +234,17 @@ private fun PlayerScores(g: LettersGame, showAnswer: Boolean) {
                 fontWeight = FontWeight.Black,
                 color = Ink
             )
-            when {
-                isJudge -> Text(
+            if (isJudge) {
+                Text(
                     "حكم",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Orange
                 )
-                showAnswer -> Button(
+            } else {
+                Button(
                     onClick = { g.score(index) },
+                    enabled = enabled,
                     modifier = Modifier.height(38.dp),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),

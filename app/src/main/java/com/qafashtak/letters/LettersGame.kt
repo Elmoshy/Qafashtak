@@ -7,12 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Stop-style letters game. Every round draws one random question made of a
- * category and a letter. All players race to answer it, the host taps the
- * first correct player, and that player scores 10 points. First to 100 wins.
+ * Stop-style letters game. One judge is picked once for the whole game and
+ * asks every question. All other players race to answer; the judge taps the
+ * first correct player, who scores 10 points. The judge stays until someone
+ * reaches 100, then a new game picks a new judge.
  */
-class LettersGame(val players: List<String>) {
-    enum class Phase { READY, RACE, FINISHED }
+class LettersGame(val players: List<String>, excludedJudge: Int? = null) {
+    enum class Phase { PLAYING, FINISHED }
 
     val scores = mutableStateListOf<Int>().apply { repeat(players.size) { add(0) } }
 
@@ -22,7 +23,12 @@ class LettersGame(val players: List<String>) {
         private set
     var letter by mutableStateOf(randomLetter())
         private set
-    var judge by mutableIntStateOf(players.indices.random())
+    var judge by mutableIntStateOf(
+        players.indices
+            .filter { it != excludedJudge }
+            .ifEmpty { players.indices.toList() }
+            .random()
+    )
         private set
     var lastScorer by mutableStateOf<Int?>(null)
         private set
@@ -30,16 +36,12 @@ class LettersGame(val players: List<String>) {
         private set
     var winner by mutableStateOf<Int?>(null)
         private set
-    var phase by mutableStateOf(Phase.READY)
+    var phase by mutableStateOf(Phase.PLAYING)
         private set
 
-    fun beginRace() {
-        if (phase == Phase.READY) phase = Phase.RACE
-    }
-
-    /** The host taps the player who answered the current question first. */
+    /** The judge taps the player who answered the current question first. */
     fun score(player: Int) {
-        if (phase != Phase.RACE || player !in players.indices || player == judge) return
+        if (phase != Phase.PLAYING || player !in players.indices || player == judge) return
 
         scores[player] = scores[player] + POINT_PER_ANSWER
         lastScorer = player
@@ -52,17 +54,11 @@ class LettersGame(val players: List<String>) {
             round++
             category = nextCategory(category)
             letter = nextLetter(letter)
-            judge = nextJudge(judge)
-            phase = Phase.READY
         }
     }
 
-    private fun nextJudge(current: Int): Int =
-        players.indices.filter { it != current }.random()
-
-
     companion object {
-        const val MIN_PLAYERS = 2
+        const val MIN_PLAYERS = 3
         const val TARGET = 100
         const val POINT_PER_ANSWER = 10
 

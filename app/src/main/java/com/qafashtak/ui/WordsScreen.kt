@@ -1,0 +1,62 @@
+package com.qafashtak.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qafashtak.core.CustomWord
+import com.qafashtak.core.Difficulty
+import com.qafashtak.core.GameType
+import com.qafashtak.core.Word
+import com.qafashtak.settings.Prefs
+import com.qafashtak.wordbank.WordBank
+
+/** add your own words to Spy or Qarebt; they are saved on the phone */
+@Composable
+fun WordsScreen() {
+    var list by remember { mutableStateOf(Prefs.loadCustom()) }
+    var game by remember { mutableStateOf(GameType.SPY) }
+    var diff by remember { mutableStateOf(Difficulty.EASY) }
+    val baseCats = remember { WordBank.spyCategories() }
+    var cat by remember { mutableStateOf(baseCats.first()) }
+    var text by remember { mutableStateOf("") }
+
+    fun clean(s: String) = s.replace("|", " ").replace("\n", " ").trim()
+    fun commit(n: List<CustomWord>) { list = n; Prefs.saveCustom(n); WordBank.setCustom(n) }
+
+    Page("كلماتي") {
+        ChipRow("اللعبة", GameType.entries, game, { if (it == GameType.SPY) "الجاسوس" else "قربت" }) { game = it }
+        ChipRow("الصعوبة", Difficulty.entries, diff, { it.label }) { diff = it }
+        if (game == GameType.SPY) {
+            ChipRow("التصنيف", baseCats, cat, { it }) { cat = it }
+            OutlinedTextField(cat, { cat = it }, Modifier.fillMaxWidth(), label = { Text("أو اكتب تصنيف جديد") }, singleLine = true)
+        }
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("الكلمة") }, singleLine = true)
+        Big("إضافة", enabled = clean(text).isNotEmpty() && (game == GameType.QAREBT || clean(cat).isNotEmpty())) {
+            val category = if (game == GameType.QAREBT) "عام" else clean(cat)
+            commit(list + CustomWord(game, Word(clean(text), category, diff)))
+            text = ""
+        }
+        Text("كلماتك (${list.size})", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold)
+        list.forEachIndexed { i, cw ->
+            Row(
+                Modifier.fillMaxWidth().background(Cream, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    (if (cw.game == GameType.SPY) "🕵️ " else "🎯 ") + cw.word.text + "  •  " +
+                        (if (cw.game == GameType.SPY) cw.word.category + "  •  " else "") + cw.word.difficulty.label,
+                    Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink
+                )
+                Text("✕", Modifier.clickable { commit(list.filterIndexed { j, _ -> j != i }) }.padding(8.dp), color = Red, fontSize = 20.sp)
+            }
+        }
+    }
+}

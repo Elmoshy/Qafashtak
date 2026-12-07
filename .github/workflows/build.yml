@@ -1,0 +1,70 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      QAFASHTAK_KEY_ALIAS: ${{ secrets.QAFASHTAK_KEY_ALIAS }}
+      QAFASHTAK_STORE_PASSWORD: ${{ secrets.QAFASHTAK_STORE_PASSWORD }}
+      QAFASHTAK_KEY_PASSWORD: ${{ secrets.QAFASHTAK_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app version
+        id: version
+        run: |
+          set -a
+          source version.properties
+          set +a
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      # The keystore is stored base64-encoded in a repository secret, never in Git.
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.QAFASHTAK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::QAFASHTAK_KEYSTORE_B64 is missing; refusing to build an unsigned release."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/qafashtak.jks"
+          echo "QAFASHTAK_KEYSTORE=$RUNNER_TEMP/qafashtak.jks" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+
+      # Fail the job if Gradle ever falls back to a debug key.
+      - name: Verify release signing certificate
+        run: |
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          if ! "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -q "CN=Qafashtak"; then
+            echo "::error::APK is not signed with the Qafashtak release key."
+            exit 1
+          fi
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk Qafashtak.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: قفشتك ${{ steps.version.outputs.name }}
+          files: Qafashtak.apk

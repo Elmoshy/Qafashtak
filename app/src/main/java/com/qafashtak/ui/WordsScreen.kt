@@ -18,7 +18,7 @@ import com.qafashtak.core.Word
 import com.qafashtak.settings.Prefs
 import com.qafashtak.wordbank.WordBank
 
-/** add your own words to Spy or Qarebt; they are saved on the phone */
+/** add your own words to Spy, Qarebt or Acting; they are saved on the phone */
 @Composable
 fun WordsScreen() {
     var list by remember { mutableStateOf(Prefs.loadCustom()) }
@@ -30,17 +30,28 @@ fun WordsScreen() {
 
     fun clean(s: String) = s.replace("|", " ").replace("\n", " ").trim()
     fun commit(n: List<CustomWord>) { list = n; Prefs.saveCustom(n); WordBank.setCustom(n) }
+    fun emoji(g: GameType) = when (g) {
+        GameType.SPY -> "🕵️"
+        GameType.QAREBT -> "🎯"
+        GameType.ACTING -> "🎭"
+        GameType.LETTERS -> "🔤"
+    }
 
     Page("كلماتي") {
-        ChipRow("اللعبة", GameType.entries, game, { if (it == GameType.SPY) "الجاسوس" else "قربت" }) { game = it }
+        ChipRow(
+            "اللعبة",
+            listOf(GameType.SPY, GameType.QAREBT, GameType.ACTING),
+            game,
+            { it.title }
+        ) { game = it }
         ChipRow("الصعوبة", Difficulty.entries, diff, { it.label }) { diff = it }
         if (game == GameType.SPY) {
             ChipRow("التصنيف", baseCats, cat, { it }) { cat = it }
             OutlinedTextField(cat, { cat = it }, Modifier.fillMaxWidth(), label = { Text("أو اكتب تصنيف جديد") }, singleLine = true)
         }
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("الكلمة") }, singleLine = true)
-        Big("إضافة", enabled = clean(text).isNotEmpty() && (game == GameType.QAREBT || clean(cat).isNotEmpty())) {
-            val category = if (game == GameType.QAREBT) "عام" else clean(cat)
+        Big("إضافة", enabled = clean(text).isNotEmpty() && (game != GameType.SPY || clean(cat).isNotEmpty())) {
+            val category = if (game == GameType.SPY) clean(cat) else "عام"
             commit(list + CustomWord(game, Word(clean(text), category, diff)))
             text = ""
         }
@@ -51,7 +62,7 @@ fun WordsScreen() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    (if (cw.game == GameType.SPY) "🕵️ " else "🎯 ") + cw.word.text + "  •  " +
+                    emoji(cw.game) + " " + cw.word.text + "  •  " +
                         (if (cw.game == GameType.SPY) cw.word.category + "  •  " else "") + cw.word.difficulty.label,
                     Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink
                 )

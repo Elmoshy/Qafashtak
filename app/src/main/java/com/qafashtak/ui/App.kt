@@ -11,7 +11,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qafashtak.acting.ActingGame
 import com.qafashtak.core.GameType
+import com.qafashtak.letters.LettersGame
 import com.qafashtak.qarebt.QarebtGame
 import com.qafashtak.settings.Prefs
 import com.qafashtak.spy.SpyGame
@@ -31,6 +33,10 @@ sealed interface Screen {
     data class QConfig(val players: List<String>) : Screen
     data class QReveal(val g: QarebtGame) : Screen
     data class QPlay(val g: QarebtGame) : Screen
+    data class ActingConfig(val players: List<String>) : Screen
+    data class ActingPlay(val g: ActingGame) : Screen
+    data class LettersConfig(val players: List<String>) : Screen
+    data class LettersPlay(val g: LettersGame) : Screen
     data object Words : Screen
     data class Result(val title: String, val body: String, val replay: Screen?) : Screen
 }
@@ -68,7 +74,12 @@ fun App() {
             Screen.Home -> HomeScreen({ screen = Screen.Setup(it) }, { screen = Screen.Words })
             Screen.Words -> WordsScreen()
             is Screen.Setup -> SetupScreen(s.game) { names ->
-                screen = if (s.game == GameType.SPY) Screen.SpyConfig(names) else Screen.QConfig(names)
+                screen = when (s.game) {
+                    GameType.SPY -> Screen.SpyConfig(names)
+                    GameType.QAREBT -> Screen.QConfig(names)
+                    GameType.ACTING -> Screen.ActingConfig(names)
+                    GameType.LETTERS -> Screen.LettersConfig(names)
+                }
             }
             is Screen.SpyConfig -> SpyConfigScreen(s.players) { screen = Screen.SpyReveal(it) }
             is Screen.SpyReveal -> SpyRevealScreen(s.g) { screen = Screen.SpyDiscuss(s.g, "") }
@@ -78,6 +89,10 @@ fun App() {
             is Screen.QConfig -> QConfigScreen(s.players) { screen = Screen.QReveal(it) }
             is Screen.QReveal -> QRevealScreen(s.g) { screen = Screen.QPlay(s.g) }
             is Screen.QPlay -> QPlayScreen(s.g) { screen = it }
+            is Screen.ActingConfig -> ActingConfigScreen(s.players) { screen = Screen.ActingPlay(it) }
+            is Screen.ActingPlay -> ActingPlayScreen(s.g) { screen = it }
+            is Screen.LettersConfig -> LettersConfigScreen(s.players) { screen = Screen.LettersPlay(it) }
+            is Screen.LettersPlay -> LettersPlayScreen(s.g) { screen = it }
             is Screen.Result -> ResultScreen(s, onHome = { screen = Screen.Home }, onReplay = { screen = it })
         }
 

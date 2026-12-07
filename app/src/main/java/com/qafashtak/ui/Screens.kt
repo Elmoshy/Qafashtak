@@ -31,7 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.R
+import com.qafashtak.acting.ActingGame
 import com.qafashtak.core.GameType
+import com.qafashtak.letters.LettersGame
 import com.qafashtak.qarebt.QarebtGame
 import com.qafashtak.settings.Alerts
 import com.qafashtak.settings.Prefs
@@ -39,33 +41,61 @@ import com.qafashtak.spy.SpyGame
 import kotlin.random.Random
 
 @Composable
-private fun GameCard(title: String, emoji: String, colors: List<Color>, onClick: () -> Unit) {
+private fun GameCard(
+    title: String,
+    emoji: String,
+    colors: List<Color>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val shape = RoundedCornerShape(24.dp)
     Box(
-        Modifier.fillMaxWidth().height(160.dp).clip(shape)
+        modifier.height(150.dp).clip(shape)
             .background(Brush.linearGradient(colors)).border(3.dp, Gold, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(80.dp).background(Color(0x33FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
-                Text(emoji, fontSize = 44.sp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(64.dp).background(Color(0x33FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
+                Text(emoji, fontSize = 36.sp)
             }
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+            Text(
+                title,
+                fontSize = 19.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2
+            )
         }
     }
 }
 
 @Composable
 fun HomeScreen(onPick: (GameType) -> Unit, onWords: () -> Unit) = Page("") {
-    Image(painterResource(R.drawable.logo), null, Modifier.height(220.dp), contentScale = ContentScale.Fit)
-    Text("اختار اللعبة", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Gold)
-    GameCard("لعبة الجاسوس", "🕵️", listOf(Color(0xFF1B1F6B), Color(0xFF3F2B96))) { onPick(GameType.SPY) }
-    GameCard("قربت", "🔍", listOf(Color(0xFF8B1E2D), Color(0xFFD94B3D))) { onPick(GameType.QAREBT) }
+    Image(painterResource(R.drawable.logo), null, Modifier.height(190.dp), contentScale = ContentScale.Fit)
+    Text("اختار اللعبة", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Gold)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GameCard("الجاسوس", "🕵️", listOf(Color(0xFF1B1F6B), Color(0xFF3F2B96)), Modifier.weight(1f)) {
+            onPick(GameType.SPY)
+        }
+        GameCard("قربت", "🔍", listOf(Color(0xFF8B1E2D), Color(0xFFD94B3D)), Modifier.weight(1f)) {
+            onPick(GameType.QAREBT)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GameCard("التمثيل", "🎭", listOf(Color(0xFF0E5E52), Color(0xFF19A889)), Modifier.weight(1f)) {
+            onPick(GameType.ACTING)
+        }
+        GameCard("الحروف", "🔤", listOf(Color(0xFF6A2C91), Color(0xFFB05CE0)), Modifier.weight(1f)) {
+            onPick(GameType.LETTERS)
+        }
+    }
     OutlinedButton(onWords, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
         Text("✍️ كلماتي", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
     }
-    Spacer(Modifier.height(60.dp))
+    Spacer(Modifier.height(40.dp))
 }
 
 private val avatars = listOf("🧑", "😎", "👩", "🧔", "👧", "👴", "🧑‍🎤", "🧕")
@@ -75,7 +105,12 @@ private val avatarColors = listOf(
 
 @Composable
 fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
-    val min = if (game == GameType.SPY) SpyGame.MIN_PLAYERS else QarebtGame.MIN_PLAYERS
+    val min = when (game) {
+        GameType.SPY -> SpyGame.MIN_PLAYERS
+        GameType.QAREBT -> QarebtGame.MIN_PLAYERS
+        GameType.ACTING -> ActingGame.MIN_PLAYERS
+        GameType.LETTERS -> LettersGame.MIN_PLAYERS
+    }
     val names = remember {
         val saved = Prefs.loadNames()
         mutableStateListOf<String>().apply {
@@ -83,6 +118,7 @@ fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
             while (size < maxOf(min, 3)) add("")
         }
     }
+    var confirmClear by remember { mutableStateOf(false) }
     fun persist() = Prefs.saveNames(names.toList())
 
     Page("إعداد اللاعبين") {
@@ -124,11 +160,36 @@ fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
                 },
             contentAlignment = Alignment.Center
         ) { Text("＋  إضافة لاعب", color = Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        if (names.any { it.isNotBlank() }) {
+            TextButton(onClick = { confirmClear = true }) {
+                Text("مسح كل الأسماء", color = Red, fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Big("التالي") {
             persist()
             onNext(names.mapIndexed { i, n -> n.trim().ifEmpty { "لاعب ${i + 1}" } })
         }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("مسح كل الأسماء؟") },
+            text = { Text("هيتمسح كل اللاعبين المحفوظين، وتقدر تكتبهم من جديد.") },
+            confirmButton = {
+                TextButton({
+                    names.clear()
+                    repeat(maxOf(min, 3)) { names.add("") }
+                    persist()
+                    confirmClear = false
+                }) { Text("امسح", color = Red) }
+            },
+            dismissButton = {
+                TextButton({ confirmClear = false }) { Text("إلغاء") }
+            },
+            containerColor = Color(0xFF222C7A)
+        )
     }
 }
 

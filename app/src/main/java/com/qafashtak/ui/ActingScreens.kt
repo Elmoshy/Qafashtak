@@ -78,6 +78,11 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
                 color = Color(0xFFC9CFEA)
             )
             TeamsCard(g)
+            if (g.round == 0) {
+                TextButton({ g.reshuffleTeams() }) {
+                    Text("خلط الفرق تاني", color = Gold, fontWeight = FontWeight.Bold)
+                }
+            }
             Text(
                 "الممثل يشوف الكلمة، وبعدها الموبايل يروح للخصم عشان يعدّ المحاولات.",
                 fontSize = 16.sp,

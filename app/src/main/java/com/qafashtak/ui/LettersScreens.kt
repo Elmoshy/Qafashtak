@@ -13,30 +13,36 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.letters.LettersGame
+import kotlinx.coroutines.delay
 
 @Composable
 fun LettersConfigScreen(players: List<String>, onStart: (LettersGame) -> Unit) {
     Page("إعداد الحروف") {
         Text("عدد اللاعبين ${players.size}", fontSize = 18.sp)
         WordCard {
-            Text("إزاي بنلعب؟", fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text("لعبة ستوب", fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text(
-                "• كل جولة بيتم اختيار حكم عشوائي وحرف عشوائي.",
+                "• حرف عشوائي بيتلف في الجزء المتحرك فوق.",
                 fontSize = 16.sp
             )
             Text(
-                "• الحكم يسمع إجابات اللاعبين ويعلّم الفئات الصح.",
+                "• كل اللاعبين يجاوبوا الـ${LettersGame.CATEGORIES.size} خانات في نفس الوقت.",
                 fontSize = 16.sp
             )
             Text(
-                "• أول واحد يوصل ${LettersGame.TARGET} نقاط يكسب.",
+                "• أول واحد يخلص يقول «ستوب»، وتختار اسمه وتعلّم إجاباته الصح.",
+                fontSize = 16.sp
+            )
+            Text(
+                "• كل إجابة صح = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 16.sp
             )
         }
-        Text("الفئات", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
+        Text("الخانات", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
         Text(
             LettersGame.CATEGORIES.joinToString(" • "),
             fontSize = 17.sp,
@@ -66,89 +72,187 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
         }
     }
 
+    // slot-machine style reel that spins whenever a new letter is drawn
+    var reelLetter by remember(g) { mutableStateOf(g.letter) }
+    var spinning by remember(g) { mutableStateOf(true) }
+    LaunchedEffect(g, g.round) {
+        spinning = true
+        repeat(20) {
+            reelLetter = LettersGame.randomLetter()
+            delay(55)
+        }
+        reelLetter = g.letter
+        spinning = false
+    }
+
     when (g.phase) {
-        LettersGame.Phase.INTRO -> Page("الجولة ${g.round}") {
-            Text("الحكم", fontSize = 18.sp)
+        LettersGame.Phase.READY -> Page("الجولة ${g.round}") {
             Text(
-                g.players[g.judge],
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Black,
-                color = Orange
-            )
-            WordCard {
-                Text("الحرف", fontSize = 18.sp, color = Color(0xFF6B7280))
-                Text(g.letter, fontSize = 72.sp, fontWeight = FontWeight.Black, color = Red)
-            }
-            Text(
-                "الفئات: " + LettersGame.CATEGORIES.joinToString(" • "),
+                "حرف عشوائي — خلي الكل يجاوب في نفس الوقت",
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
             )
+            LetterReel(reelLetter, spinning)
             Text(
-                "الحكم يمسك الموبايل ويسمع إجابات اللاعبين.",
+                "الخانات (${LettersGame.CATEGORIES.size})",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Gold
+            )
+            CategoryList()
+            Text(
+                "أول واحد يخلص يقول «ستوب».\n" +
+                    "كل إجابة صح = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 15.sp,
                 color = Color(0xFFC9CFEA),
                 textAlign = TextAlign.Center
             )
-            Big("ابدأ الجولة") { g.beginTurn() }
+            Big("يلا نبدأ", enabled = !spinning) { g.beginRace() }
+            PlayerScores(g)
         }
 
-        LettersGame.Phase.TURN -> {
-            val player = g.currentPlayer()
-            Page("دور ${g.players[player]}") {
+        LettersGame.Phase.RACE -> {
+            var stopPressed by remember { mutableStateOf(false) }
+            Page("ستوب!") {
+                LetterReel(reelLetter, spinning)
+                CategoryList()
                 Text(
-                    "الحكم: ${g.players[g.judge]}",
-                    fontSize = 17.sp,
-                    color = Orange,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("الحرف", fontSize = 18.sp)
-                    Box(
-                        Modifier.size(64.dp)
-                            .background(Navy, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(g.letter, fontSize = 34.sp, fontWeight = FontWeight.Black, color = Gold)
-                    }
-                    Text(
-                        "نقاط ${g.players[player]}: ${g.scores[player]} / ${LettersGame.TARGET}",
-                        fontSize = 16.sp,
-                        color = Color(0xFFC9CFEA)
-                    )
-                }
-                Text(
-                    "علّم الفئات اللي ${g.players[player]} جاوبها صح",
+                    "كل اللاعبين يجاوبوا الخانات. أول واحد يخلص يقول «ستوب».",
                     fontSize = 16.sp,
                     textAlign = TextAlign.Center
                 )
-                LettersGame.CATEGORIES.forEachIndexed { index, category ->
-                    CategoryCheck(category, g.selected[index]) { g.toggle(index) }
+                if (!stopPressed) {
+                    Big("ستوب! مين خلص الأول؟", container = Red, content = Color.White) {
+                        stopPressed = true
+                    }
+                } else {
+                    Text(
+                        "اختار اللي قال ستوب الأول",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Gold
+                    )
+                    PlayerPickGrid(g) { g.selectFirst(it) }
+                    TextButton({ stopPressed = false }) {
+                        Text("رجوع", color = Gold)
+                    }
                 }
-                val count = g.selected.count { it }
-                Big(
-                    if (count == 0) "مفيش إجابات — التالي" else "احتسب $count نقطة",
-                    container = if (count == 0) Blue else Green,
-                    content = Color.White
-                ) { g.award() }
+                PlayerScores(g)
+            }
+        }
+
+        LettersGame.Phase.REVIEW -> {
+            val player = g.firstPlayer
+            if (player != null) {
+                Page("إجابات ${g.players[player]}") {
+                    LetterReel(reelLetter, false)
+                    Text(
+                        "علّم الخانات اللي ${g.players[player]} جاوبها صح",
+                        fontSize = 17.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    LettersGame.CATEGORIES.forEachIndexed { index, category ->
+                        CategoryCheck(category, g.selected[index]) { g.toggle(index) }
+                    }
+                    val count = g.selected.count { it }
+                    Text(
+                        "النقط: ${count * LettersGame.POINT_PER_ANSWER} — المجموع: ${g.scores[player]} / ${LettersGame.TARGET}",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Gold,
+                        textAlign = TextAlign.Center
+                    )
+                    Big(
+                        if (count == 0) "مفيش إجابات — كمّل" else "احتسب ${count * LettersGame.POINT_PER_ANSWER} نقطة",
+                        container = if (count == 0) Blue else Green,
+                        content = Color.White
+                    ) { g.award() }
+                    TextButton({ g.cancelSelection() }) {
+                        Text("رجوع للسباق", color = Gold)
+                    }
+                }
+            } else {
+                Page("إجابات") {
+                    Text("اختار اللاعب الأول الأول.", fontSize = 17.sp)
+                    Big("رجوع") { g.cancelSelection() }
+                }
             }
         }
 
         LettersGame.Phase.ROUND_OVER -> Page("خلصت الجولة ${g.round}") {
             Text(
-                "الأول لـ${LettersGame.TARGET} نقطة يكسب",
+                "أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب",
                 fontSize = 16.sp,
                 color = Color(0xFFC9CFEA)
             )
-            LettersScoreboard(g)
-            Big("الجولة التالية") { g.nextRound() }
+            PlayerScores(g)
+            Big("سؤال جديد") { g.nextRound() }
         }
 
         LettersGame.Phase.FINISHED -> Page("النتيجة") {
             Text("بنجهز النتيجة...", fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun LetterReel(letter: String, spinning: Boolean) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier.fillMaxWidth().height(150.dp)
+            .clip(shape)
+            .background(Color(0xFF0E1330), shape)
+            .border(3.dp, if (spinning) Orange else Gold, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (spinning) "بيتلف..." else "الحرف",
+                fontSize = 13.sp,
+                color = Color(0xFFC9CFEA)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("◀", fontSize = 22.sp, color = Gold.copy(alpha = 0.45f))
+                Box(
+                    Modifier.size(110.dp)
+                        .background(Navy, RoundedCornerShape(20.dp))
+                        .border(2.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(20.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(letter, fontSize = 64.sp, fontWeight = FontWeight.Black, color = Gold)
+                }
+                Text("▶", fontSize = 22.sp, color = Gold.copy(alpha = 0.45f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryList() {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LettersGame.CATEGORIES.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { category ->
+                    Box(
+                        Modifier.weight(1f)
+                            .background(Cream, RoundedCornerShape(12.dp))
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            category,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Ink,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -182,9 +286,40 @@ private fun CategoryCheck(label: String, checked: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun LettersScoreboard(g: LettersGame) {
-    val order = g.players.indices.sortedByDescending { g.scores[it] }
-    order.forEach { index ->
+private fun PlayerPickGrid(g: LettersGame, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        g.players.indices.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { index ->
+                    Button(
+                        onClick = { onPick(index) },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Navy,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            g.players[index],
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerScores(g: LettersGame) {
+    Text("اللاعبين", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Gold)
+    g.players.forEachIndexed { index, name ->
+        val score = g.scores[index]
         Row(
             Modifier.fillMaxWidth()
                 .background(Cream, RoundedCornerShape(16.dp))
@@ -193,18 +328,27 @@ private fun LettersScoreboard(g: LettersGame) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Avatar(index, 38.dp)
-            Text(
-                g.players[index],
+            Column(
                 Modifier.weight(1f),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = Ink
-            )
-            if (index == g.judge) {
-                Text("حكم", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Orange)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    name,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                LinearProgressIndicator(
+                    progress = { (score.toFloat() / LettersGame.TARGET).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = Green,
+                    trackColor = Color(0xFFE2D8C4)
+                )
             }
             Text(
-                "${g.scores[index]}",
+                "$score",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Black,
                 color = Ink

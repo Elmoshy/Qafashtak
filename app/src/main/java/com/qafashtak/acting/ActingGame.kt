@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.qafashtak.core.Word
 import com.qafashtak.wordbank.WordBank
+import kotlin.random.Random
 
 /**
  * Two random teams, three rounds each. One team acts, the other holds the
@@ -16,11 +17,8 @@ import com.qafashtak.wordbank.WordBank
 class ActingGame(val players: List<String>, val questionsPerRound: Int) {
     enum class Phase { READY, REVEAL, PLAY, ROUND_OVER, FINISHED }
 
-    val teams: List<List<Int>> = run {
-        val order = players.indices.shuffled()
-        val half = (order.size + 1) / 2
-        listOf(order.take(half), order.drop(half))
-    }
+    var teams by mutableStateOf(splitTeams())
+        private set
 
     val scores = mutableStateListOf(0, 0)
     val played = mutableStateListOf(0, 0)
@@ -86,6 +84,21 @@ class ActingGame(val players: List<String>, val questionsPerRound: Int) {
         played[turnTeam]++
         round++
         phase = if (round >= TOTAL_ROUNDS) Phase.FINISHED else Phase.ROUND_OVER
+    }
+
+    /** Shuffle every player once, then split into two teams. */
+    private fun splitTeams(): List<List<Int>> {
+        val order = players.indices.shuffled()
+        val half = order.size / 2
+        val a = order.take(half)
+        val b = order.drop(half)
+        // with an odd player count the extra player joins a random team
+        return if (a.size == b.size || Random.nextBoolean()) listOf(a, b) else listOf(b, a)
+    }
+
+    /** Redraw the teams before the first round starts. */
+    fun reshuffleTeams() {
+        if (round == 0 && phase == Phase.READY) teams = splitTeams()
     }
 
     companion object {

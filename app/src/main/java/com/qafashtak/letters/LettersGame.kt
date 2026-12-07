@@ -7,60 +7,60 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * A random judge picks a random letter. Every other player says their answers
- * for the five categories, and the judge marks the correct ones. First player
- * to the target score wins.
+ * Stop-style letters game. A random letter is drawn, every player answers the
+ * same categories, and the first player to finish gets 10 points for each
+ * correct category. The first player to reach 100 points wins.
  */
 class LettersGame(val players: List<String>) {
-    enum class Phase { INTRO, TURN, ROUND_OVER, FINISHED }
+    enum class Phase { READY, RACE, REVIEW, ROUND_OVER, FINISHED }
 
     val scores = mutableStateListOf<Int>().apply { repeat(players.size) { add(0) } }
     val selected = mutableStateListOf<Boolean>().apply { repeat(CATEGORIES.size) { add(false) } }
-    val turnOrder = mutableStateListOf<Int>()
 
     var round by mutableIntStateOf(1)
         private set
-    var judge by mutableIntStateOf(players.indices.random())
-        private set
     var letter by mutableStateOf(randomLetter())
         private set
-    var turn by mutableIntStateOf(0)
+    var firstPlayer by mutableStateOf<Int?>(null)
         private set
     var winner by mutableStateOf<Int?>(null)
         private set
-    var phase by mutableStateOf(Phase.INTRO)
+    var phase by mutableStateOf(Phase.READY)
         private set
 
-    init { setupRound() }
+    fun beginRace() {
+        if (phase == Phase.READY) phase = Phase.RACE
+    }
 
-    fun currentPlayer(): Int = turnOrder[turn]
-
-    fun beginTurn() {
-        if (phase != Phase.INTRO) return
+    /** The host picks the player who shouted "stop" first. */
+    fun selectFirst(player: Int) {
+        if (phase != Phase.RACE || player !in players.indices) return
+        firstPlayer = player
         clearSelection()
-        phase = Phase.TURN
+        phase = Phase.REVIEW
+    }
+
+    fun cancelSelection() {
+        if (phase != Phase.REVIEW) return
+        firstPlayer = null
+        clearSelection()
+        phase = Phase.RACE
     }
 
     fun toggle(index: Int) {
-        if (phase == Phase.TURN && index in selected.indices) {
+        if (phase == Phase.REVIEW && index in selected.indices) {
             selected[index] = !selected[index]
         }
     }
 
     fun award() {
-        if (phase != Phase.TURN) return
-        val player = currentPlayer()
-        scores[player] = scores[player] + selected.count { it }
+        if (phase != Phase.REVIEW) return
+        val player = firstPlayer ?: return
+        scores[player] = scores[player] + selected.count { it } * POINT_PER_ANSWER
 
         if (scores[player] >= TARGET) {
             winner = player
             phase = Phase.FINISHED
-            return
-        }
-
-        if (turn + 1 < turnOrder.size) {
-            turn++
-            clearSelection()
         } else {
             phase = Phase.ROUND_OVER
         }
@@ -69,17 +69,10 @@ class LettersGame(val players: List<String>) {
     fun nextRound() {
         if (phase != Phase.ROUND_OVER) return
         round++
-        judge = players.indices.filter { it != judge }.random()
-        setupRound()
-    }
-
-    private fun setupRound() {
         letter = randomLetter()
-        turnOrder.clear()
-        turnOrder.addAll(players.indices.filter { it != judge }.shuffled())
-        turn = 0
+        firstPlayer = null
         clearSelection()
-        phase = Phase.INTRO
+        phase = Phase.READY
     }
 
     private fun clearSelection() {
@@ -87,15 +80,20 @@ class LettersGame(val players: List<String>) {
     }
 
     companion object {
-        const val MIN_PLAYERS = 3
-        const val TARGET = 10
-        val CATEGORIES = listOf("جماد", "حيوان", "اسم بنت", "اسم ولد", "بلد")
+        const val MIN_PLAYERS = 2
+        const val TARGET = 100
+        const val POINT_PER_ANSWER = 10
 
-        private val LETTERS = listOf(
+        val CATEGORIES = listOf(
+            "جماد", "حيوان", "اسم بنت", "اسم ولد", "بلد",
+            "عشبة", "أكلة", "مشروب"
+        )
+
+        val LETTERS = listOf(
             "أ", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص",
             "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي"
         )
 
-        private fun randomLetter() = LETTERS.random()
+        fun randomLetter() = LETTERS.random()
     }
 }

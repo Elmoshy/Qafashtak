@@ -84,6 +84,12 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
                 }
             }
             Text(
+                "التوزيع عشوائي بالكامل، وكل لاعب في فريق واحد بس.",
+                fontSize = 13.sp,
+                color = Color(0xFFC9CFEA),
+                textAlign = TextAlign.Center
+            )
+            Text(
                 "الممثل يشوف الكلمة، وبعدها الموبايل يروح للخصم عشان يعدّ المحاولات.",
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
@@ -200,7 +206,12 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
 @Composable
 private fun TeamsCard(g: ActingGame) {
     WordCard {
-        Text("الفريق الأزرق", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Blue)
+        Text(
+            "الفريق الأزرق (${g.teamPlayers(0).size})",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Black,
+            color = Blue
+        )
         Text(
             g.teamPlayers(0).joinToString(" و "),
             fontSize = 17.sp,
@@ -208,7 +219,12 @@ private fun TeamsCard(g: ActingGame) {
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
-        Text("الفريق الأحمر", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Red)
+        Text(
+            "الفريق الأحمر (${g.teamPlayers(1).size})",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Black,
+            color = Red
+        )
         Text(
             g.teamPlayers(1).joinToString(" و "),
             fontSize = 17.sp,

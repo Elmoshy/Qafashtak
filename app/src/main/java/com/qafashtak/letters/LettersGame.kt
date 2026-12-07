@@ -7,21 +7,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Stop-style letters game. A random letter is drawn, every player answers the
- * same categories, and the first player to finish gets 10 points for each
- * correct category. The first player to reach 100 points wins.
+ * Stop-style letters game. Every round draws one random question made of a
+ * category and a letter. All players race to answer it, the host taps the
+ * first correct player, and that player scores 10 points. First to 100 wins.
  */
 class LettersGame(val players: List<String>) {
-    enum class Phase { READY, RACE, REVIEW, ROUND_OVER, FINISHED }
+    enum class Phase { READY, RACE, FINISHED }
 
     val scores = mutableStateListOf<Int>().apply { repeat(players.size) { add(0) } }
-    val selected = mutableStateListOf<Boolean>().apply { repeat(CATEGORIES.size) { add(false) } }
 
     var round by mutableIntStateOf(1)
         private set
+    var category by mutableStateOf(randomCategory())
+        private set
     var letter by mutableStateOf(randomLetter())
         private set
-    var firstPlayer by mutableStateOf<Int?>(null)
+    var lastScorer by mutableStateOf<Int?>(null)
+        private set
+    var lastPoints by mutableIntStateOf(0)
         private set
     var winner by mutableStateOf<Int?>(null)
         private set
@@ -32,51 +35,23 @@ class LettersGame(val players: List<String>) {
         if (phase == Phase.READY) phase = Phase.RACE
     }
 
-    /** The host picks the player who shouted "stop" first. */
-    fun selectFirst(player: Int) {
+    /** The host taps the player who answered the current question first. */
+    fun score(player: Int) {
         if (phase != Phase.RACE || player !in players.indices) return
-        firstPlayer = player
-        clearSelection()
-        phase = Phase.REVIEW
-    }
 
-    fun cancelSelection() {
-        if (phase != Phase.REVIEW) return
-        firstPlayer = null
-        clearSelection()
-        phase = Phase.RACE
-    }
-
-    fun toggle(index: Int) {
-        if (phase == Phase.REVIEW && index in selected.indices) {
-            selected[index] = !selected[index]
-        }
-    }
-
-    fun award() {
-        if (phase != Phase.REVIEW) return
-        val player = firstPlayer ?: return
-        scores[player] = scores[player] + selected.count { it } * POINT_PER_ANSWER
+        scores[player] = scores[player] + POINT_PER_ANSWER
+        lastScorer = player
+        lastPoints = POINT_PER_ANSWER
 
         if (scores[player] >= TARGET) {
             winner = player
             phase = Phase.FINISHED
         } else {
-            phase = Phase.ROUND_OVER
+            round++
+            category = nextCategory(category)
+            letter = nextLetter(letter)
+            phase = Phase.READY
         }
-    }
-
-    fun nextRound() {
-        if (phase != Phase.ROUND_OVER) return
-        round++
-        letter = randomLetter()
-        firstPlayer = null
-        clearSelection()
-        phase = Phase.READY
-    }
-
-    private fun clearSelection() {
-        for (i in selected.indices) selected[i] = false
     }
 
     companion object {
@@ -94,6 +69,14 @@ class LettersGame(val players: List<String>) {
             "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي"
         )
 
+        fun randomCategory() = CATEGORIES.random()
         fun randomLetter() = LETTERS.random()
+
+        // never repeat the same category or letter twice in a row
+        private fun nextCategory(current: String): String =
+            CATEGORIES.filter { it != current }.random()
+
+        private fun nextLetter(current: String): String =
+            LETTERS.filter { it != current }.random()
     }
 }

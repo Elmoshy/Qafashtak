@@ -2,7 +2,6 @@ package com.qafashtak.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,19 +25,23 @@ fun LettersConfigScreen(players: List<String>, onStart: (LettersGame) -> Unit) {
         WordCard {
             Text("لعبة ستوب", fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text(
-                "• حرف عشوائي بيتلف في الجزء المتحرك فوق.",
+                "• كل جولة بيطلع سؤال عشوائي: خانة + حرف.",
                 fontSize = 16.sp
             )
             Text(
-                "• كل اللاعبين يجاوبوا الـ${LettersGame.CATEGORIES.size} خانات في نفس الوقت.",
+                "• مثال: حيوان بحرف «س».",
                 fontSize = 16.sp
             )
             Text(
-                "• أول واحد يخلص يقول «ستوب»، وتختار اسمه وتعلّم إجاباته الصح.",
+                "• كل اللاعبين يجاوبوا نفس السؤال في نفس الوقت.",
                 fontSize = 16.sp
             )
             Text(
-                "• كل إجابة صح = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
+                "• أول واحد يجاوب صح تختار اسمه، وياخد ${LettersGame.POINT_PER_ANSWER} نقط.",
+                fontSize = 16.sp
+            )
+            Text(
+                "• أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب.",
                 fontSize = 16.sp
             )
         }
@@ -72,15 +75,18 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
         }
     }
 
-    // slot-machine style reel that spins whenever a new letter is drawn
+    // slot-machine style reel that spins a fresh category + letter every round
+    var reelCategory by remember(g) { mutableStateOf(g.category) }
     var reelLetter by remember(g) { mutableStateOf(g.letter) }
     var spinning by remember(g) { mutableStateOf(true) }
     LaunchedEffect(g, g.round) {
         spinning = true
         repeat(20) {
+            reelCategory = LettersGame.randomCategory()
             reelLetter = LettersGame.randomLetter()
             delay(55)
         }
+        reelCategory = g.category
         reelLetter = g.letter
         spinning = false
     }
@@ -88,21 +94,25 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
     when (g.phase) {
         LettersGame.Phase.READY -> Page("الجولة ${g.round}") {
             Text(
-                "حرف عشوائي — خلي الكل يجاوب في نفس الوقت",
+                "سؤال عشوائي — خانة + حرف",
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
             )
-            LetterReel(reelLetter, spinning)
+            QuestionReel(reelCategory, reelLetter, spinning)
+            g.lastScorer?.let { scorer ->
+                Text(
+                    "${g.players[scorer]} خد +${g.lastPoints} ✅",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Green,
+                    textAlign = TextAlign.Center
+                )
+            }
             Text(
-                "الخانات (${LettersGame.CATEGORIES.size})",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Gold
-            )
-            CategoryList()
-            Text(
-                "أول واحد يخلص يقول «ستوب».\n" +
-                    "كل إجابة صح = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
+                "كل اللاعبين يجاوبوا نفس السؤال.\n" +
+                    "أول واحد يجاوب صح تختار اسمه، وكل إجابة = " +
+                    "${LettersGame.POINT_PER_ANSWER} نقط.\n" +
+                    "أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب.",
                 fontSize = 15.sp,
                 color = Color(0xFFC9CFEA),
                 textAlign = TextAlign.Center
@@ -114,79 +124,30 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
         LettersGame.Phase.RACE -> {
             var stopPressed by remember { mutableStateOf(false) }
             Page("ستوب!") {
-                LetterReel(reelLetter, spinning)
-                CategoryList()
+                QuestionReel(reelCategory, reelLetter, spinning)
                 Text(
-                    "كل اللاعبين يجاوبوا الخانات. أول واحد يخلص يقول «ستوب».",
+                    "أول واحد يجاوب السؤال صح يقول «ستوب».",
                     fontSize = 16.sp,
                     textAlign = TextAlign.Center
                 )
                 if (!stopPressed) {
-                    Big("ستوب! مين خلص الأول؟", container = Red, content = Color.White) {
+                    Big("ستوب! مين جاوب الأول؟", container = Red, content = Color.White) {
                         stopPressed = true
                     }
                 } else {
                     Text(
-                        "اختار اللي قال ستوب الأول",
+                        "اختار اللي جاوب صح الأول",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Gold
                     )
-                    PlayerPickGrid(g) { g.selectFirst(it) }
+                    PlayerPickGrid(g) { g.score(it) }
                     TextButton({ stopPressed = false }) {
                         Text("رجوع", color = Gold)
                     }
                 }
                 PlayerScores(g)
             }
-        }
-
-        LettersGame.Phase.REVIEW -> {
-            val player = g.firstPlayer
-            if (player != null) {
-                Page("إجابات ${g.players[player]}") {
-                    LetterReel(reelLetter, false)
-                    Text(
-                        "علّم الخانات اللي ${g.players[player]} جاوبها صح",
-                        fontSize = 17.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    LettersGame.CATEGORIES.forEachIndexed { index, category ->
-                        CategoryCheck(category, g.selected[index]) { g.toggle(index) }
-                    }
-                    val count = g.selected.count { it }
-                    Text(
-                        "النقط: ${count * LettersGame.POINT_PER_ANSWER} — المجموع: ${g.scores[player]} / ${LettersGame.TARGET}",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Gold,
-                        textAlign = TextAlign.Center
-                    )
-                    Big(
-                        if (count == 0) "مفيش إجابات — كمّل" else "احتسب ${count * LettersGame.POINT_PER_ANSWER} نقطة",
-                        container = if (count == 0) Blue else Green,
-                        content = Color.White
-                    ) { g.award() }
-                    TextButton({ g.cancelSelection() }) {
-                        Text("رجوع للسباق", color = Gold)
-                    }
-                }
-            } else {
-                Page("إجابات") {
-                    Text("اختار اللاعب الأول الأول.", fontSize = 17.sp)
-                    Big("رجوع") { g.cancelSelection() }
-                }
-            }
-        }
-
-        LettersGame.Phase.ROUND_OVER -> Page("خلصت الجولة ${g.round}") {
-            Text(
-                "أول واحد يوصل ${LettersGame.TARGET} نقطة يكسب",
-                fontSize = 16.sp,
-                color = Color(0xFFC9CFEA)
-            )
-            PlayerScores(g)
-            Big("سؤال جديد") { g.nextRound() }
         }
 
         LettersGame.Phase.FINISHED -> Page("النتيجة") {
@@ -196,92 +157,57 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
 }
 
 @Composable
-private fun LetterReel(letter: String, spinning: Boolean) {
+private fun QuestionReel(category: String, letter: String, spinning: Boolean) {
     val shape = RoundedCornerShape(24.dp)
     Box(
-        Modifier.fillMaxWidth().height(150.dp)
+        Modifier.fillMaxWidth().height(170.dp)
             .clip(shape)
             .background(Color(0xFF0E1330), shape)
             .border(3.dp, if (spinning) Orange else Gold, shape),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(
-                if (spinning) "بيتلف..." else "الحرف",
+                if (spinning) "بيتلف..." else "السؤال",
                 fontSize = 13.sp,
                 color = Color(0xFFC9CFEA)
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("◀", fontSize = 22.sp, color = Gold.copy(alpha = 0.45f))
-                Box(
-                    Modifier.size(110.dp)
-                        .background(Navy, RoundedCornerShape(20.dp))
-                        .border(2.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(20.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(letter, fontSize = 64.sp, fontWeight = FontWeight.Black, color = Gold)
-                }
-                Text("▶", fontSize = 22.sp, color = Gold.copy(alpha = 0.45f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryList() {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LettersGame.CATEGORIES.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { category ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("الخانة", fontSize = 12.sp, color = Color(0xFFC9CFEA))
                     Box(
-                        Modifier.weight(1f)
-                            .background(Cream, RoundedCornerShape(12.dp))
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                        Modifier
+                            .background(Cream, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
                             category,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Ink,
-                            textAlign = TextAlign.Center
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Ink
                         )
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                Text("•", fontSize = 24.sp, color = Gold)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("الحرف", fontSize = 12.sp, color = Color(0xFFC9CFEA))
+                    Box(
+                        Modifier.size(78.dp)
+                            .background(Navy, RoundedCornerShape(18.dp))
+                            .border(2.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(letter, fontSize = 44.sp, fontWeight = FontWeight.Black, color = Gold)
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun CategoryCheck(label: String, checked: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(shape)
-            .background(if (checked) Gold else Cream)
-            .border(2.dp, if (checked) Gold else Color(0x33000000), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            Modifier.weight(1f),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Ink
-        )
-        Text(
-            if (checked) "✓" else "○",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Black,
-            color = if (checked) Ink else Color(0xFF6B7280)
-        )
     }
 }
 

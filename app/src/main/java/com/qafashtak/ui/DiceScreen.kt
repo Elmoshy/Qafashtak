@@ -1,5 +1,6 @@
 package com.qafashtak.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -31,20 +32,31 @@ import kotlinx.coroutines.launch
 private val dicePanel = Color(0xFF1D5A7A)
 private val dicePanelDeep = Color(0xFF14364B)
 private const val DIE_SIZE = 170
+private val pipColor = Color(0xFF2B2412)
+
+/** every face carries its own colour, like the dice app */
+private fun faceColor(face: Int) = when (face) {
+    1 -> Color(0xFFE08A2B)
+    2 -> Color(0xFF8DC63F)
+    3 -> Color(0xFFC9BE3E)
+    4 -> Color(0xFF8B5CF6)
+    5 -> Color(0xFF3BA55D)
+    else -> Color(0xFFD64550)
+}
 
 @Composable
-private fun Die(face: Int, modifier: Modifier = Modifier) {
+private fun Die(face: Int, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val s = minOf(size.width, size.height) * 0.92f
         val left = (size.width - s) / 2f
         val top = (size.height - s) / 2f
         drawRoundRect(
-            color = Cream,
+            color = color,
             topLeft = Offset(left, top),
             size = Size(s, s),
             cornerRadius = CornerRadius(s * 0.22f, s * 0.22f)
         )
-        val r = s * 0.082f
+        val r = s * 0.095f
         val a = s * 0.27f
         val b = s * 0.5f
         val c = s * 0.73f
@@ -60,7 +72,7 @@ private fun Die(face: Int, modifier: Modifier = Modifier) {
                 Offset(a, s * 0.8f), Offset(c, s * 0.8f)
             )
         }
-        pips.forEach { drawCircle(Ink, r, Offset(left + it.x, top + it.y)) }
+        pips.forEach { drawCircle(pipColor, r, Offset(left + it.x, top + it.y)) }
     }
 }
 
@@ -72,26 +84,30 @@ fun DiceScreen(onBack: () -> Unit) {
     var rolling by remember { mutableStateOf(false) }
     val turn = remember { Animatable(0f) }
     val lift = remember { Animatable(1f) }
+    val sway = remember { Animatable(0f) }
+    val faceTint by animateColorAsState(faceColor(face), tween(140), label = "tint")
 
     fun roll() {
         if (rolling) return
         rolling = true
         Alerts.buzz(ctx, 20)
         scope.launch {
-            lift.animateTo(1.06f, tween(120))
+            lift.animateTo(1.1f, tween(110))
             repeat(3) {
-                turn.animateTo(90f, tween(130, easing = FastOutSlowInEasing))
+                turn.animateTo(90f, tween(120, easing = FastOutSlowInEasing))
                 face = (1..6).random()
                 turn.snapTo(-90f)
-                turn.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
-                delay(30)
+                sway.animateTo(if (it % 2 == 0) 10f else -10f, tween(90))
+                turn.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
+                delay(25)
             }
             face = (1..6).random()
             turn.animateTo(90f, tween(150, easing = FastOutSlowInEasing))
             face = (1..6).random()
             turn.snapTo(-90f)
+            sway.animateTo(0f, tween(120))
             turn.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
-            lift.animateTo(1f, tween(120))
+            lift.animateTo(1f, tween(140))
             Alerts.buzz(ctx, 55)
             rolling = false
         }
@@ -106,9 +122,11 @@ fun DiceScreen(onBack: () -> Unit) {
         ) {
             Die(
                 face,
+                faceTint,
                 Modifier.size(DIE_SIZE.dp).graphicsLayer {
                     rotationY = turn.value
-                    rotationZ = turn.value * 0.06f
+                    rotationZ = turn.value * 0.05f + sway.value * 0.4f
+                    translationX = sway.value * density
                     scaleX = lift.value
                     scaleY = lift.value
                     cameraDistance = 14f * density

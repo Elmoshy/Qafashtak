@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
+    data object Dice : Screen
     data class Setup(val game: GameType) : Screen
     data class SpyConfig(val players: List<String>) : Screen
     data class SpyReveal(val g: SpyGame) : Screen
@@ -71,14 +72,19 @@ fun App() {
 
     Box(Modifier.fillMaxSize()) {
         when (val s = screen) {
-            Screen.Home -> HomeScreen({ screen = Screen.Setup(it) }, { screen = Screen.Words })
-            Screen.Words -> WordsScreen()
+            Screen.Home -> HomeScreen(
+                { g -> screen = if (g == GameType.DICE) Screen.Dice else Screen.Setup(g) },
+                { screen = Screen.Words }
+            )
+            Screen.Dice -> DiceScreen { screen = Screen.Home }
+            Screen.Words -> WordsScreen { screen = Screen.Home }
             is Screen.Setup -> SetupScreen(s.game) { names ->
                 screen = when (s.game) {
                     GameType.SPY -> Screen.SpyConfig(names)
                     GameType.QAREBT -> Screen.QConfig(names)
                     GameType.ACTING -> Screen.ActingConfig(names)
                     GameType.LETTERS -> Screen.LettersConfig(names)
+                    GameType.DICE -> Screen.Dice
                 }
             }
             is Screen.SpyConfig -> SpyConfigScreen(s.players) { screen = Screen.SpyReveal(it) }
@@ -107,7 +113,7 @@ fun App() {
                             Text(
                                 available.notes.trim(),
                                 fontSize = 13.sp,
-                                color = Color(0xFFC9CFEA),
+                                color = Muted,
                                 maxLines = 5,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -147,7 +153,7 @@ fun App() {
                 dismissButton = {
                     TextButton(enabled = !downloading, onClick = { dismiss() }) { Text("لاحقًا") }
                 },
-                containerColor = Color(0xFF222C7A)
+                containerColor = Surface2
             )
         }
     }

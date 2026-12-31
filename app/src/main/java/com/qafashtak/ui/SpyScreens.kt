@@ -4,14 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,26 +24,27 @@ import com.qafashtak.spy.SpyGame
 import com.qafashtak.wordbank.WordBank
 import kotlinx.coroutines.delay
 
-private val tileColors = listOf(0xFF8E3B2F, 0xFF7A6A1F, 0xFF8C2F4A, 0xFF5B3A9E, 0xFF2E7D4F, 0xFF2F6FA8).map { Color(it) }
+private val catColors = listOf(Color(0xFF4B2E83), Color(0xFFA03A5A), Color(0xFF1F6B4F), Color(0xFF6B2A8C), Color(0xFF1D5A7A), Color(0xFF8A4B22))
 
 private fun catEmoji(c: String) = when (c) {
     "أماكن" -> "📍"; "أكلات" -> "🍲"; "حيوانات" -> "🦁"
     "مهن" -> "👷"; "أجهزة وأدوات" -> "🔧"; "رياضة" -> "⚽"; else -> "🎲"
 }
 
+private fun avatarFor(i: Int): Int = Prefs.loadAvatars().getOrElse(i) { i % AVATAR_COUNT }
+
 @Composable
 private fun CategoryTile(name: String, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        modifier.height(100.dp).clip(shape).background(color)
-            .border(if (selected) 3.dp else 1.dp, if (selected) Gold else Color(0x33FFFFFF), shape)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.height(96.dp).clip(shape).background(color)
+            .border(if (selected) 2.dp else 1.dp, if (selected) Gold else Color(0x33FFFFFF), shape)
             .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(catEmoji(name), fontSize = 30.sp)
-            Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
-        }
+        Text(catEmoji(name), fontSize = 24.sp)
+        Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
     }
 }
 
@@ -57,23 +59,23 @@ fun SpyConfigScreen(players: List<String>, onStart: (SpyGame) -> Unit) {
     var diff by remember { mutableStateOf(Difficulty.entries[Prefs.getInt("spy_diff", 0).coerceIn(0, 2)]) }
     var spies by remember { mutableIntStateOf(Prefs.getInt("spy_spies", 1).coerceIn(1, maxSpies)) }
     var timer by remember { mutableIntStateOf(Prefs.getInt("spy_timer", 0)) }
-    Page("إعداد الجاسوس") {
-        Text("عدد اللاعبين ${players.size}", fontSize = 18.sp)
+
+    Page("إعداد الجاسوس", badge = "${players.size} لاعبين") {
         Stepper("عدد الجواسيس", spies, 1, maxSpies) { spies = it }
-        Text("بنك الكلمات", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold)
-        cats.chunked(3).forEach { row ->
+        SectionLabel("بنك الكلمات")
+        cats.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { c ->
                     val idx = cats.indexOf(c)
-                    CategoryTile(c, tileColors[idx % tileColors.size], c == cat, Modifier.weight(1f)) { cat = c }
+                    CategoryTile(c, catColors[idx % catColors.size], c == cat, Modifier.weight(1f)) { cat = c }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         ChipRow("الصعوبة", Difficulty.entries, diff, { it.label }) { diff = it }
         ChipRow("مؤقت النقاش", listOf(0, 3, 5, 8), timer, { if (it == 0) "بدون" else "$it دقايق" }) { timer = it }
         Spacer(Modifier.height(4.dp))
-        Big("ابدأ") {
+        Big("ابدأ الجولة") {
             Prefs.putString("spy_cat", cat); Prefs.putInt("spy_diff", diff.ordinal)
             Prefs.putInt("spy_spies", spies); Prefs.putInt("spy_timer", timer)
             onStart(SpyGame(players, spies, WordBank.pickSpy(cat, diff), timer * 60))
@@ -88,22 +90,28 @@ fun SpyRevealScreen(g: SpyGame, onDone: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf(false) }
     val idx = g.order[i]
-    Page("توزيع الأدوار") {
-        if (!shown) PassGate(g.players[idx]) { shown = true; revealed = false }
+    Page("الجاسوس", badge = "${i + 1}/${g.players.size}") {
+        if (!shown) PassGate(g.players[idx], avatarFor(idx)) { shown = true; revealed = false }
         else {
+            Text("دورك السري", fontSize = 15.sp, color = Muted)
             key(i) {
                 ScratchCard(onRevealed = { revealed = true; Alerts.buzz(ctx, 60) }) {
                     if (g.isSpy(idx)) {
-                        Text("انت الجاسوس 🕵️", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Red)
+                        Text("إنت الجاسوس!", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Red)
+                        Text(
+                            "حاول تفهم المكان من كلامهم ومتتقفش!",
+                            fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                        )
                         val others = g.spyNames().filter { it != g.players[idx] }
-                        if (others.isNotEmpty()) Text("الجواسيس معاك: ${others.joinToString(" و ")}", fontSize = 18.sp, textAlign = TextAlign.Center)
+                        if (others.isNotEmpty())
+                            Text("الجواسيس معاك: ${others.joinToString(" و ")}", fontSize = 15.sp, textAlign = TextAlign.Center)
                     } else {
-                        Text("الكلمة السرية", fontSize = 18.sp)
-                        Text(g.word.text, fontSize = 44.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                        Text("الكلمة السرية", fontSize = 16.sp)
+                        Text(g.word.text, fontSize = 40.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                     }
                 }
             }
-            Big("خلاص حفظت", enabled = revealed) {
+            Big("أنا جاهز — اكشف دوري", enabled = revealed) {
                 shown = false
                 if (i + 1 < g.players.size) i++ else onDone()
             }
@@ -127,24 +135,45 @@ fun SpyDiscussScreen(g: SpyGame, note: String, onVote: () -> Unit) {
         }
     }
     val time = "%02d:%02d".format(secs / 60, secs % 60)
-    Page("لوحة اللعبة") {
+
+    Page("وقت النقاش", badge = g.word.category) {
         if (note.isNotEmpty())
-            Text(note, fontSize = 18.sp, color = Gold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            WordCard(Modifier.padding(top = 20.dp)) {
-                Spacer(Modifier.height(10.dp))
-                Text("النقاش شغال", fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("اللي يبدأ الأسئلة: ${g.players[starter]}", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Orange, textAlign = TextAlign.Center)
-                Text("اسألوا بعض براحتكم وحاولوا تقفشوا الجاسوس", fontSize = 16.sp, textAlign = TextAlign.Center)
-                if (countdown && secs == 0) Text("⏰ الوقت خلص نصوّتوا", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Red)
-                else Text("⏱ $time", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Red)
-                Text(shownOrder.joinToString("  •  ") { g.players[it] }, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
-            Box(Modifier.background(Red, RoundedCornerShape(50)).padding(horizontal = 24.dp, vertical = 4.dp)) {
-                Text("${g.active.size}", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color.White)
+            Text(note, fontSize = 16.sp, color = Gold, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        CardBox(color = Surface1) {
+            Text("الوقت المتبقي للنقاش", fontSize = 14.sp, color = Muted)
+            Text(time, fontSize = 48.sp, fontWeight = FontWeight.Black, color = Gold)
+            if (countdown && secs == 0)
+                Text("الوقت خلص — نصوّت", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Red)
+            Text(
+                "اسألوا بعض عن المكان من غير ما تكشفوا الكلمة للجاسوس!",
+                fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center
+            )
+            Text(
+                "اللي يبدأ الأسئلة: ${g.players[starter]}",
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OnSurface
+            )
+        }
+        SectionLabel("اللاعبين في الجولة ${g.active.size}")
+        shownOrder.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { p ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                            .background(rowColors[p % rowColors.size]).padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Avatar(avatarFor(p), 44.dp)
+                        Text(
+                            g.players[p], fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, maxLines = 1, textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Big("قفشنا الجاسوس! نصوّت", container = Green, content = Color.White) { onVote() }
+        Big("ابدأ التصويت") { onVote() }
     }
 }
 
@@ -154,7 +183,7 @@ private fun resolveVote(g: SpyGame, votes: List<Int>): Screen {
     if (g.isSpy(t)) return Screen.SpyGuess(g, t)
     g.removeCivilian(t)
     return if (g.spiesWin())
-        Screen.Result("الجواسيس كسبوا 🕵️", "${g.players[t]} اتقفش وطلع مدني والجواسيس بقوا أغلبية\nالكلمة كانت ${g.word.text}", Screen.SpyConfig(g.players))
+        Screen.Result("الجواسيس كسبوا", "${g.players[t]} اتقفش وطلع مدني والجواسيس بقوا أغلبية\nالكلمة كانت ${g.word.text}", Screen.SpyConfig(g.players))
     else Screen.SpyDiscuss(g, "${g.players[t]} اتقفش وطلع مدني كملوا نقاش")
 }
 
@@ -165,16 +194,37 @@ fun SpyVoteScreen(g: SpyGame, onFinish: (Screen) -> Unit) {
     var pos by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
     val voter = voters[pos]
-    Page("التصويت السري") {
-        if (!ready) PassGate(g.players[voter]) { ready = true }
+
+    Page("مرحلة التصويت", badge = "${g.active.size} أصوات") {
+        if (!ready) PassGate(g.players[voter], avatarFor(voter)) { ready = true }
         else {
-            Text("شاكك في مين", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            CardBox(color = Surface1) {
+                Avatar(avatarFor(voter), 56.dp)
+                Text("${g.players[voter]} — اختار الشخص اللي شاكك فيه", fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
             val targets = remember(voter) { voters.filter { it != voter }.shuffled() }
             targets.forEach { t ->
-                Big(g.players[t]) {
-                    votes.add(t)
-                    ready = false
-                    if (pos + 1 < voters.size) pos++ else onFinish(resolveVote(g, votes))
+                val shape = RoundedCornerShape(22.dp)
+                Row(
+                    Modifier.fillMaxWidth().height(60.dp).clip(shape)
+                        .background(rowColors[t % rowColors.size])
+                        .clickable {
+                            votes.add(t)
+                            ready = false
+                            if (pos + 1 < voters.size) pos++ else onFinish(resolveVote(g, votes))
+                        }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.size(22.dp).clip(CircleShape).border(2.dp, Color.White, CircleShape)
+                    )
+                    Text(
+                        g.players[t], Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Black,
+                        color = Color.White, maxLines = 1
+                    )
+                    Avatar(avatarFor(t), 40.dp)
                 }
             }
         }
@@ -184,15 +234,26 @@ fun SpyVoteScreen(g: SpyGame, onFinish: (Screen) -> Unit) {
 @Composable
 fun SpyGuessScreen(g: SpyGame, spy: Int, onFinish: (Screen) -> Unit) {
     var guess by remember { mutableStateOf("") }
-    Page("فرصة أخيرة") {
-        Text("${g.players[spy]} اتقفش وطلع جاسوس", fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text("لازم يخمّن الكلمة السرية", fontSize = 18.sp)
-        OutlinedTextField(guess, { guess = it }, Modifier.fillMaxWidth(), label = { Text("الكلمة") }, singleLine = true)
+    Page("فرصة أخيرة", badge = g.word.category) {
+        CardBox(color = Surface1) {
+            Avatar(avatarFor(spy), 56.dp)
+            Text("${g.players[spy]} اتقفش وطلع جاسوس", fontSize = 18.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text("لازم يخمّن الكلمة السرية", fontSize = 14.sp, color = Muted)
+        }
+        OutlinedTextField(
+            guess, { guess = it }, Modifier.fillMaxWidth(),
+            label = { Text("الكلمة") }, singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Gold, unfocusedBorderColor = Line,
+                focusedTextColor = OnSurface, unfocusedTextColor = OnSurface,
+                focusedLabelColor = Gold, unfocusedLabelColor = Muted
+            )
+        )
         Big("تأكيد", enabled = guess.isNotBlank()) {
             val ok = SpyGame.normalize(guess) == SpyGame.normalize(g.word.text)
             onFinish(
-                if (ok) Screen.Result("الجاسوس كسب 🕵️", "${g.players[spy]} خمّن الكلمة صح وهي ${g.word.text}", Screen.SpyConfig(g.players))
-                else Screen.Result("المدنيين كسبوا 🎉", "التخمين غلط والكلمة كانت ${g.word.text}", Screen.SpyConfig(g.players))
+                if (ok) Screen.Result("الجاسوس كسب", "${g.players[spy]} خمّن الكلمة صح وهي ${g.word.text}", Screen.SpyConfig(g.players))
+                else Screen.Result("المدنيين كسبوا", "التخمين غلط والكلمة كانت ${g.word.text}", Screen.SpyConfig(g.players))
             )
         }
     }

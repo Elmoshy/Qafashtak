@@ -11,10 +11,11 @@ import androidx.compose.ui.text.font.FontWeight
 import com.qafashtak.R
 
 private val Scheme = darkColorScheme(
-    primary = Color(0xFFF5B301), onPrimary = Color(0xFF1E2A78),
-    secondary = Color(0xFFFFD866),
-    background = Color(0xFF141B52), onBackground = Color.White,
-    surface = Color(0xFF222C7A), onSurface = Color.White
+    primary = Color(0xFFF5B301), onPrimary = Color(0xFF141B45),
+    secondary = Color(0xFFFFD866), onSecondary = Color(0xFF141B45),
+    background = Color(0xFF1E1145), onBackground = Color(0xFFF4F6FF),
+    surface = Color(0xFF3A2063), onSurface = Color(0xFFF4F6FF),
+    error = Color(0xFFD64550), onError = Color.White
 )
 
 val Tajawal = FontFamily(

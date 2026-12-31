@@ -1,13 +1,14 @@
 package com.qafashtak.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,7 +21,7 @@ import com.qafashtak.wordbank.WordBank
 
 /** add your own words to Spy, Qarebt or Acting; they are saved on the phone */
 @Composable
-fun WordsScreen() {
+fun WordsScreen(onBack: () -> Unit) {
     var list by remember { mutableStateOf(Prefs.loadCustom()) }
     var game by remember { mutableStateOf(GameType.SPY) }
     var diff by remember { mutableStateOf(Difficulty.EASY) }
@@ -35,9 +36,15 @@ fun WordsScreen() {
         GameType.QAREBT -> "🎯"
         GameType.ACTING -> "🎭"
         GameType.LETTERS -> "🔤"
+        GameType.DICE -> "🎲"
     }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Gold, unfocusedBorderColor = Line,
+        focusedTextColor = OnSurface, unfocusedTextColor = OnSurface,
+        focusedLabelColor = Gold, unfocusedLabelColor = Muted, cursorColor = Gold
+    )
 
-    Page("كلماتي") {
+    Page("كلماتي", badge = "${list.size} كلمات", onBack = onBack) {
         ChipRow(
             "اللعبة",
             listOf(GameType.SPY, GameType.QAREBT, GameType.ACTING),
@@ -47,26 +54,38 @@ fun WordsScreen() {
         ChipRow("الصعوبة", Difficulty.entries, diff, { it.label }) { diff = it }
         if (game == GameType.SPY) {
             ChipRow("التصنيف", baseCats, cat, { it }) { cat = it }
-            OutlinedTextField(cat, { cat = it }, Modifier.fillMaxWidth(), label = { Text("أو اكتب تصنيف جديد") }, singleLine = true)
+            OutlinedTextField(
+                cat, { cat = it }, Modifier.fillMaxWidth(),
+                label = { Text("أو اكتب تصنيف جديد") }, singleLine = true, colors = fieldColors
+            )
         }
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("الكلمة") }, singleLine = true)
+        OutlinedTextField(
+            text, { text = it }, Modifier.fillMaxWidth(),
+            label = { Text("الكلمة") }, singleLine = true, colors = fieldColors
+        )
         Big("إضافة", enabled = clean(text).isNotEmpty() && (game != GameType.SPY || clean(cat).isNotEmpty())) {
             val category = if (game == GameType.SPY) clean(cat) else "عام"
             commit(list + CustomWord(game, Word(clean(text), category, diff)))
             text = ""
         }
-        Text("كلماتك (${list.size})", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold)
+        SectionLabel("كلماتك (${list.size})")
         list.forEachIndexed { i, cw ->
             Row(
-                Modifier.fillMaxWidth().background(Cream, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(rowColors[i % rowColors.size]).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     emoji(cw.game) + " " + cw.word.text + "  •  " +
                         (if (cw.game == GameType.SPY) cw.word.category + "  •  " else "") + cw.word.difficulty.label,
-                    Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink
+                    Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White
                 )
-                Text("✕", Modifier.clickable { commit(list.filterIndexed { j, _ -> j != i }) }.padding(8.dp), color = Red, fontSize = 20.sp)
+                Box(
+                    Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(Color(0x33000000))
+                        .clickableNoRipple { commit(list.filterIndexed { j, _ -> j != i }) },
+                    contentAlignment = Alignment.Center
+                ) { Text("✕", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
             }
         }
     }

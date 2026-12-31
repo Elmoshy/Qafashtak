@@ -27,6 +27,14 @@ object Prefs {
 
     fun saveNames(names: List<String>) = putString("names", names.joinToString("\n"))
 
+    fun loadAvatars(): List<Int> {
+        val raw = getString("avatars", "")
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+    }
+
+    fun saveAvatars(list: List<Int>) = putString("avatars", list.joinToString(","))
+
     // line format: GAME|DIFFICULTY|category|text
     fun loadCustom(): List<CustomWord> = getString("custom_words", "").split("\n").mapNotNull { line ->
         val p = line.split("|")

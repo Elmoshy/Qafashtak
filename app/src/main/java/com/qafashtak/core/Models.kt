@@ -5,7 +5,8 @@ enum class GameType(val title: String) {
     SPY("الجاسوس"),
     QAREBT("قربت"),
     ACTING("التمثيل"),
-    LETTERS("الحروف")
+    LETTERS("الحروف"),
+    DICE("الزهر")
 }
 data class Word(val text: String, val category: String, val difficulty: Difficulty)
 

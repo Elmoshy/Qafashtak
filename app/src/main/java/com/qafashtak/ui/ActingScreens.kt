@@ -171,8 +171,8 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
 @Composable
 private fun TeamsCard(g: ActingGame) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TeamBox("فريق الأبطال", g.teamPlayers(0), Color(0xFF1F6B4F), Modifier.weight(1f))
-        TeamBox("فريق النجوم", g.teamPlayers(1), Color(0xFF1D3F7A), Modifier.weight(1f))
+        TeamBox("فريق الأبطال", g.teamPlayers(0), Color(0xFF1D3F7A), Modifier.weight(1f))
+        TeamBox("فريق النجوم", g.teamPlayers(1), Color(0xFF8A1C2C), Modifier.weight(1f))
     }
 }
 

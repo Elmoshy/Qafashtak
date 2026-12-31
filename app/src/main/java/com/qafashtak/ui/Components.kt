@@ -2,11 +2,6 @@ package com.qafashtak.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -43,6 +38,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,56 +77,91 @@ val rowColors = listOf(Pink, Blue, Color(0xFF5B3A8E), Green, Orange, Color(0xFF3
 /** the animated arcade stage taken from the design: layered gradients, drifting glows and diagonal stripes */
 @Composable
 fun Stage(content: @Composable BoxScope.() -> Unit) {
-    val transition = rememberInfiniteTransition(label = "stage")
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "drift"
-    )
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.linearGradient(
-                colorStops = arrayOf(
-                    0f to Color(0xFF0C2161),
-                    0.36f to Color(0xFF102A78),
-                    0.70f to Color(0xFF2C125E),
-                    1f to Color(0xFF5B1046)
-                ),
-                start = Offset.Zero,
-                end = Offset(900f, 1500f)
-            )
-        )
-    ) {
+    Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            fun glow(cx: Float, cy: Float, color: Color, alpha: Float) {
-                val radius = w * 0.72f
-                drawCircle(
-                    Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)),
-                        center = Offset(cx, cy),
-                        radius = radius
+            drawRect(
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0xFF251C58),
+                        0.18f to Color(0xFF2A1A58),
+                        0.36f to Color(0xFF311654),
+                        0.54f to Color(0xFF3A1352),
+                        0.72f to Color(0xFF4A1150),
+                        0.88f to Color(0xFF5A104C),
+                        1f to Color(0xFF6C0F4A)
                     ),
-                    radius = radius,
-                    center = Offset(cx, cy)
+                    start = Offset.Zero,
+                    end = Offset(w * 2.4f, h)
                 )
-            }
-            glow(w * 0.85f + drift * 14f, h * 0.15f - drift * 20f, Color(0xFF7C3AED), 0.30f + drift * 0.12f)
-            glow(w * 0.12f - drift * 16f, h * 0.78f + drift * 18f, Color(0xFFD946EF), 0.26f + drift * 0.10f)
-            glow(w * 0.82f, h * 0.88f, Color(0xFFFF4D5A), 0.18f)
-
-            rotate(degrees = -35f, pivot = Offset(w / 2f, h / 2f)) {
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    colors = listOf(Color(0x598E1258), Color(0x008E1258)),
+                    center = Offset(w * 0.85f, h * 0.9f),
+                    radius = w * 0.75f
+                ),
+                radius = w * 0.75f,
+                center = Offset(w * 0.85f, h * 0.9f)
+            )
+            val pivot = Offset(w / 2f, h / 2f)
+            rotate(degrees = -45f, pivot = pivot) {
                 var x = -h
-                val step = 14f * density
+                val step = w * 0.102f
                 while (x < w + h) {
-                    drawLine(Color(0x08FFFFFF), Offset(x, -h), Offset(x, h * 2f), strokeWidth = 2f * density)
+                    drawLine(Color(0x03FFFFFF), Offset(x, -h), Offset(x, h * 2f), strokeWidth = 1.5f * density)
                     x += step
                 }
+            }
+            fun hatch(ax: Float, ay: Float, cx: Float, cy: Float, alpha: Color, stepRatio: Float) {
+                val path = Path().apply {
+                    moveTo(w * ax, h * ay)
+                    lineTo(w * cx, h * cy)
+                    lineTo(w * ax, h * cy)
+                    close()
+                }
+                clipPath(path) {
+                    rotate(degrees = -45f, pivot = pivot) {
+                        var x = -h
+                        val step = w * stepRatio
+                        while (x < w + h) {
+                            drawLine(alpha, Offset(x, -h), Offset(x, h * 2f), strokeWidth = 2f * density)
+                            x += step
+                        }
+                    }
+                }
+            }
+            hatch(1f, 0f, 1f, 0.44f, Color(0x21FFFFFF), 0.028f)
+            hatch(0f, 1f, 0f, 0.56f, Color(0x16FFFFFF), 0.028f)
+            val dot = w * 0.07f
+            var gy = dot * 0.5f
+            while (gy < h) {
+                var gx = dot * 0.5f
+                while (gx < w) {
+                    drawCircle(Color(0x12FFFFFF), radius = 1.2f * density, center = Offset(gx, gy))
+                    gx += dot
+                }
+                gy += dot
+            }
+            val marks = listOf(
+                0.14f to 0.12f, 0.31f to 0.21f, 0.65f to 0.10f, 0.88f to 0.49f,
+                0.21f to 0.60f, 0.59f to 0.74f, 0.81f to 0.86f, 0.40f to 0.92f,
+                0.11f to 0.41f, 0.94f to 0.68f, 0.52f to 0.32f, 0.80f to 0.18f
+            )
+            val arm = 6f * density
+            marks.forEach { (mx, my) ->
+                val c = Offset(w * mx, h * my)
+                drawLine(Color(0x33FFFFFF), Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), strokeWidth = 1.6f * density)
+                drawLine(Color(0x33FFFFFF), Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), strokeWidth = 1.6f * density)
+            }
+            listOf(
+                Triple(w * 0.14f, h * 0.79f, w * 0.52f),
+                Triple(w * 0.14f, h * 0.79f, w * 0.70f),
+                Triple(w * 1.0f, h * 0.23f, w * 0.31f),
+                Triple(w * -0.07f, h * 0.99f, w * 0.43f)
+            ).forEach { (cx, cy, r) ->
+                drawCircle(Color(0x14FFFFFF), radius = r, center = Offset(cx, cy), style = Stroke(2.5f * density))
             }
             drawRoundRect(
                 color = Color(0x66A7F3D0),

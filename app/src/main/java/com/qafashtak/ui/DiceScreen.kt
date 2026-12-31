@@ -5,34 +5,28 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qafashtak.R
 import com.qafashtak.settings.Alerts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private val dicePanel = Color(0xFF1D5A7A)
-private val dicePanelDeep = Color(0xFF14364B)
-private const val DIE_SIZE = 170
-private val pipColor = Color(0xFF2B2412)
 
 /** every face carries its own colour, like the dice app */
 private fun faceColor(face: Int) = when (face) {
@@ -44,35 +38,30 @@ private fun faceColor(face: Int) = when (face) {
     else -> Color(0xFFD64550)
 }
 
+/** pips sit in the middle of the screen, sized like the reference app */
 @Composable
-private fun Die(face: Int, color: Color, modifier: Modifier = Modifier) {
+private fun Pips(face: Int, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val s = minOf(size.width, size.height) * 0.92f
-        val left = (size.width - s) / 2f
-        val top = (size.height - s) / 2f
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(left, top),
-            size = Size(s, s),
-            cornerRadius = CornerRadius(s * 0.22f, s * 0.22f)
-        )
-        val r = s * 0.095f
-        val a = s * 0.27f
-        val b = s * 0.5f
-        val c = s * 0.73f
-        val pips: List<Offset> = when (face) {
+        val box = minOf(size.width, size.height) * 0.62f
+        val left = (size.width - box) / 2f
+        val top = (size.height - box) / 2f
+        val r = box * 0.135f
+        val a = box * 0.19f
+        val b = box * 0.5f
+        val c = box * 0.81f
+        val points: List<Offset> = when (face) {
             1 -> listOf(Offset(b, b))
             2 -> listOf(Offset(a, a), Offset(c, c))
             3 -> listOf(Offset(a, a), Offset(b, b), Offset(c, c))
             4 -> listOf(Offset(a, a), Offset(c, a), Offset(a, c), Offset(c, c))
             5 -> listOf(Offset(a, a), Offset(c, a), Offset(b, b), Offset(a, c), Offset(c, c))
             else -> listOf(
-                Offset(a, s * 0.2f), Offset(c, s * 0.2f),
+                Offset(a, box * 0.13f), Offset(c, box * 0.13f),
                 Offset(a, b), Offset(c, b),
-                Offset(a, s * 0.8f), Offset(c, s * 0.8f)
+                Offset(a, box * 0.87f), Offset(c, box * 0.87f)
             )
         }
-        pips.forEach { drawCircle(pipColor, r, Offset(left + it.x, top + it.y)) }
+        points.forEach { drawCircle(Color(0x59000000), r, Offset(left + it.x, top + it.y)) }
     }
 }
 
@@ -80,62 +69,76 @@ private fun Die(face: Int, color: Color, modifier: Modifier = Modifier) {
 fun DiceScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var face by remember { mutableIntStateOf(6) }
+    var face by remember { mutableIntStateOf(4) }
     var rolling by remember { mutableStateOf(false) }
     val turn = remember { Animatable(0f) }
     val lift = remember { Animatable(1f) }
-    val sway = remember { Animatable(0f) }
-    val faceTint by animateColorAsState(faceColor(face), tween(140), label = "tint")
+    val tint by animateColorAsState(faceColor(face), tween(150), label = "tint")
 
     fun roll() {
         if (rolling) return
         rolling = true
         Alerts.buzz(ctx, 20)
         scope.launch {
-            lift.animateTo(1.1f, tween(110))
-            repeat(3) {
+            lift.animateTo(1.06f, tween(110))
+            repeat(4) {
                 turn.animateTo(90f, tween(120, easing = FastOutSlowInEasing))
                 face = (1..6).random()
                 turn.snapTo(-90f)
-                sway.animateTo(if (it % 2 == 0) 10f else -10f, tween(90))
                 turn.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
-                delay(25)
+                delay(20)
             }
             face = (1..6).random()
-            turn.animateTo(90f, tween(150, easing = FastOutSlowInEasing))
-            face = (1..6).random()
-            turn.snapTo(-90f)
-            sway.animateTo(0f, tween(120))
-            turn.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
             lift.animateTo(1f, tween(140))
             Alerts.buzz(ctx, 55)
             rolling = false
         }
     }
 
-    Page("الزهر", onBack = onBack, bottom = { Big("ارمي") { roll() } }) {
+    Box(
+        Modifier.fillMaxSize().background(tint).statusBarsPadding().navigationBarsPadding()
+            .clickable { roll() }
+    ) {
+        Pips(
+            face,
+            Modifier.fillMaxSize().graphicsLayer {
+                rotationY = turn.value
+                scaleX = lift.value
+                scaleY = lift.value
+                cameraDistance = 14f * density
+            }
+        )
+
         Box(
-            Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(dicePanel, dicePanelDeep)))
-                .clickable { roll() },
+            Modifier.align(Alignment.TopStart).padding(16.dp).size(40.dp).clip(CircleShape)
+                .background(Color(0x33FFFFFF)).clickable(onClick = onBack),
             contentAlignment = Alignment.Center
         ) {
-            Die(
-                face,
-                faceTint,
-                Modifier.size(DIE_SIZE.dp).graphicsLayer {
-                    rotationY = turn.value
-                    rotationZ = turn.value * 0.05f + sway.value * 0.4f
-                    translationX = sway.value * density
-                    scaleX = lift.value
-                    scaleY = lift.value
-                    cameraDistance = 14f * density
+            Canvas(Modifier.size(15.dp)) {
+                val w = size.width
+                val h = size.height
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.36f, h * 0.14f)
+                    lineTo(w * 0.76f, h * 0.5f)
+                    lineTo(w * 0.36f, h * 0.86f)
                 }
-            )
+                drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = w * 0.18f, cap = androidx.compose.ui.graphics.StrokeCap.Round
+                ))
+            }
         }
-        Text(
-            if (rolling) "بتترمي..." else "دوس على النرد يترمي",
-            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted, textAlign = TextAlign.Center
-        )
+
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(64.dp).clip(CircleShape).background(Color(0x40FFFFFF)).clickable { roll() },
+                contentAlignment = Alignment.Center
+            ) {
+                Image(painterResource(R.drawable.ic_play), null, Modifier.size(26.dp))
+            }
+        }
     }
 }

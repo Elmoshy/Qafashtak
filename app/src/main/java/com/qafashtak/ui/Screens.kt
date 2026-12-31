@@ -1,10 +1,17 @@
 package com.qafashtak.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -43,19 +52,43 @@ import com.qafashtak.spy.SpyGame
 import kotlin.random.Random
 
 private val gameColors = mapOf(
-    GameType.SPY to Color(0xFF4B2E83),
-    GameType.QAREBT to Color(0xFFA03A5A),
-    GameType.ACTING to Color(0xFF1F6B4F),
-    GameType.LETTERS to Color(0xFF6B2A8C),
-    GameType.DICE to Color(0xFF1D5A7A)
+    GameType.SPY to Color(0xFF1E1B5E),
+    GameType.QAREBT to Color(0xFF4A1221),
+    GameType.ACTING to Color(0xFF0B3D35),
+    GameType.LETTERS to Color(0xFF3D155F),
+    GameType.DICE to Color(0xFF123B4A)
 )
 
-private fun gameEmoji(t: GameType) = when (t) {
-    GameType.SPY -> "🕵️"
-    GameType.QAREBT -> "🔍"
-    GameType.ACTING -> "🎭"
-    GameType.LETTERS -> "🔤"
-    GameType.DICE -> "🎲"
+private val gameNeon = mapOf(
+    GameType.SPY to Color(0xFF7C3AED),
+    GameType.QAREBT to Color(0xFFFF4D5A),
+    GameType.ACTING to Color(0xFF14F195),
+    GameType.LETTERS to Color(0xFFD946EF),
+    GameType.DICE to Color(0xFF22D3EE)
+)
+
+private fun gameIcon(t: GameType) = when (t) {
+    GameType.SPY -> R.drawable.ic_game_spy
+    GameType.QAREBT -> R.drawable.ic_game_qarebt
+    GameType.ACTING -> R.drawable.ic_game_acting
+    GameType.LETTERS -> R.drawable.ic_game_letters
+    GameType.DICE -> R.drawable.ic_game_dice
+}
+
+/** slow breathing scale so the game icons feel alive */
+@Composable
+private fun breathe(periodMillis: Int): Float {
+    val transition = rememberInfiniteTransition(label = "breathe")
+    val value by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(periodMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "breatheValue"
+    )
+    return value
 }
 
 private fun gameSubtitle(t: GameType) = when (t) {
@@ -69,18 +102,25 @@ private fun gameSubtitle(t: GameType) = when (t) {
 @Composable
 private fun GameRow(game: GameType, onClick: () -> Unit) {
     val color = gameColors[game] ?: Surface1
+    val neon = gameNeon[game] ?: Gold
     val shape = RoundedCornerShape(22.dp)
     Row(
-        Modifier.fillMaxWidth().height(76.dp).clip(shape).background(color)
-            .border(1.5.dp, color.copy(alpha = 0.9f).let { Color.White.copy(alpha = 0.35f) }, shape)
+        Modifier.fillMaxWidth().height(76.dp).neon(neon, 14.dp, shape).clip(shape).background(color)
+            .border(1.5.dp, neon.copy(alpha = 0.75f), shape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val breath = breathe(2400)
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x33FFFFFF)),
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x26FFFFFF)),
             contentAlignment = Alignment.Center
-        ) { Text(gameEmoji(game), fontSize = 22.sp) }
+        ) {
+            Image(
+                painterResource(gameIcon(game)), null,
+                Modifier.size(30.dp).graphicsLayer { scaleX = breath; scaleY = breath }
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(game.title, fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
             Text(gameSubtitle(game), fontSize = 12.sp, color = Color(0xCCFFFFFF))
@@ -91,38 +131,62 @@ private fun GameRow(game: GameType, onClick: () -> Unit) {
 @Composable
 private fun GameTile(game: GameType, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val color = gameColors[game] ?: Surface1
+    val neon = gameNeon[game] ?: Gold
     val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.height(104.dp).clip(shape).background(color)
-            .border(1.5.dp, Color.White.copy(alpha = 0.3f), shape)
+        modifier.height(104.dp).neon(neon, 12.dp, shape).clip(shape).background(color)
+            .border(1.5.dp, neon.copy(alpha = 0.7f), shape)
             .clickable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(gameEmoji(game), fontSize = 26.sp)
+        val breath = breathe(2600)
+        Image(
+            painterResource(gameIcon(game)), null,
+            Modifier.size(34.dp).graphicsLayer { scaleX = breath; scaleY = breath }
+        )
+        Spacer(Modifier.height(4.dp))
         Text(game.title, fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1)
     }
 }
 
 @Composable
-fun HomeScreen(onPick: (GameType) -> Unit, onWords: () -> Unit) = Page("") {
-    Image(painterResource(R.drawable.logo), null, Modifier.height(150.dp), contentScale = ContentScale.Fit)
-    Text("اختار اللعبة", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Gold)
-    GameRow(GameType.SPY) { onPick(GameType.SPY) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GameTile(GameType.QAREBT, Modifier.weight(1f)) { onPick(GameType.QAREBT) }
-        GameTile(GameType.ACTING, Modifier.weight(1f)) { onPick(GameType.ACTING) }
+fun HomeScreen(onPick: (GameType) -> Unit, onWords: () -> Unit) = Page("", scroll = true) {
+    Enter(0) {
+        Image(painterResource(R.drawable.logo_home), null, Modifier.height(168.dp), contentScale = ContentScale.Fit)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GameTile(GameType.LETTERS, Modifier.weight(1f)) { onPick(GameType.LETTERS) }
-        GameTile(GameType.DICE, Modifier.weight(1f)) { onPick(GameType.DICE) }
+    Enter(1) {
+        Text("اختار اللعبة", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Gold)
     }
+    Enter(2) { GameRow(GameType.SPY) { onPick(GameType.SPY) } }
+    Enter(3) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GameTile(GameType.QAREBT, Modifier.weight(1f)) { onPick(GameType.QAREBT) }
+            GameTile(GameType.ACTING, Modifier.weight(1f)) { onPick(GameType.ACTING) }
+        }
+    }
+    Enter(4) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GameTile(GameType.LETTERS, Modifier.weight(1f)) { onPick(GameType.LETTERS) }
+            GameTile(GameType.DICE, Modifier.weight(1f)) { onPick(GameType.DICE) }
+        }
+    }
+    Enter(5) {
     Box(
         Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(50)).background(Surface1)
             .border(1.5.dp, Gold, RoundedCornerShape(50)).clickable(onClick = onWords),
         contentAlignment = Alignment.Center
-    ) { Text("✍️ كلماتي", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Gold) }
-    Spacer(Modifier.height(30.dp))
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Image(
+                painterResource(R.drawable.ic_words), null,
+                Modifier.size(22.dp).graphicsLayer { alpha = 1f }
+            )
+            Text("كلماتي", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Gold)
+        }
+    }
+    }
+    Spacer(Modifier.height(20.dp))
 }
 
 @Composable
@@ -154,44 +218,64 @@ fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
         Prefs.saveAvatars(avatars.toList())
     }
 
-    Page("اللاعبين", badge = "${names.size} لاعبين", onBack = null) {
+    Page(
+        title = "اللاعبين",
+        badge = "${names.size} لاعبين",
+        bottom = {
+            Big("يلا بينا") {
+                persist()
+                val clean = names.mapIndexed { i, n -> n.trim().ifEmpty { "لاعب ${i + 1}" } }
+                onNext(clean)
+            }
+        }
+    ) {
         Text(
             if (editing != null) "اختار شخصية لـ ${names[editing!!].ifBlank { "لاعب ${editing!! + 1}" }}"
             else "اضغط على الشخصية لتغييرها",
             fontSize = 14.sp, color = Muted
         )
-        names.forEachIndexed { i, n ->
-            val shape = RoundedCornerShape(22.dp)
-            Row(
-                Modifier.fillMaxWidth().height(64.dp).clip(shape)
-                    .background(if (editing == i) rowColors[i % rowColors.size].copy(alpha = 0.55f) else rowColors[i % rowColors.size])
-                    .border(if (editing == i) 2.dp else 0.dp, if (editing == i) Gold else Color.Transparent, shape)
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(Modifier.clickable { editing = i }) { Avatar(avatars.getOrElse(i) { i }, 44.dp) }
-                TextField(
-                    value = n,
-                    onValueChange = { names[i] = it; persist() },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White),
-                    placeholder = { Text("اسم اللاعب ${i + 1}", color = Color(0x99FFFFFF)) },
-                    colors = TextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                        cursorColor = Gold,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
-                    )
-                )
-                if (names.size > min) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(Color(0x33000000))
-                            .clickable { names.removeAt(i); avatars.removeAt(i); editing = null; persist() },
-                        contentAlignment = Alignment.Center
-                    ) { Text("✕", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black) }
+        BodyList(Modifier.weight(1f)) {
+        names.chunked(2).forEachIndexed { rowIndex, pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEachIndexed { colIndex, n ->
+                    val i = rowIndex * 2 + colIndex
+                    val shape = RoundedCornerShape(20.dp)
+                    Row(
+                        Modifier.weight(1f).height(58.dp).clip(shape)
+                            .background(if (editing == i) rowColors[i % rowColors.size].copy(alpha = 0.55f) else rowColors[i % rowColors.size])
+                            .border(if (editing == i) 2.dp else 0.dp, if (editing == i) Gold else Color.Transparent, shape)
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(Modifier.clickable { editing = i }) { Avatar(avatars.getOrElse(i) { i }, 34.dp) }
+                        BasicTextField(
+                            value = n,
+                            onValueChange = { names[i] = it; persist() },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black,
+                                textAlign = TextAlign.End
+                            ),
+                            cursorBrush = SolidColor(Gold),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.CenterEnd) {
+                                    if (n.isEmpty()) Text("لاعب ${i + 1}", color = Color(0x99FFFFFF), fontSize = 12.sp)
+                                    inner()
+                                }
+                            }
+                        )
+                        if (names.size > min) {
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape).background(Color(0x33000000))
+                                    .clickable { names.removeAt(i); avatars.removeAt(i); editing = null; persist() },
+                                contentAlignment = Alignment.Center
+                            ) { Image(painterResource(R.drawable.ic_close), null, Modifier.size(11.dp)) }
+                        }
+                    }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
@@ -222,17 +306,18 @@ fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
                     )
                 },
             contentAlignment = Alignment.Center
-        ) { Text("＋  إضافة لاعب", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.Black) }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Image(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
+                Text("إضافة لاعب", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.Black)
+            }
+        }
 
         if (names.any { it.isNotBlank() }) {
             TextButton(onClick = { confirmClear = true }) {
                 Text("مسح كل الأسماء", color = Red, fontWeight = FontWeight.Bold)
             }
         }
-        Big("يلا بينا") {
-            persist()
-            val clean = names.mapIndexed { i, n -> n.trim().ifEmpty { "لاعب ${i + 1}" } }
-            onNext(clean)
         }
     }
 

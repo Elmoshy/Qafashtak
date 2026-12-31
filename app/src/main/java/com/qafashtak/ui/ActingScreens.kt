@@ -25,7 +25,7 @@ fun ActingConfigScreen(players: List<String>, onStart: (ActingGame) -> Unit) {
         mutableIntStateOf(Prefs.getInt("acting_questions", 15).coerceIn(5, 30))
     }
 
-    Page("إعداد التمثيل", badge = "${players.size} لاعبين") {
+    Page("إعداد التمثيل", badge = "${players.size} لاعبين", scroll = true) {
         CardBox(color = Surface1) {
             Text(
                 "هنقسمكم عشوائيًا لفريقين، وكل فريق يلعب 3 أدوار.",
@@ -71,7 +71,7 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
     }
 
     when (g.phase) {
-        ActingGame.Phase.READY -> Page("دور ${g.teamName(g.turnTeam)}") {
+        ActingGame.Phase.READY -> Page("دور ${g.teamName(g.turnTeam)}", scroll = true) {
             Text(
                 "الجولة ${g.round + 1} من ${ActingGame.TOTAL_ROUNDS}",
                 fontSize = 15.sp, color = Muted
@@ -93,7 +93,7 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
             Big("ابدأ الدور") { g.startRound() }
         }
 
-        ActingGame.Phase.REVEAL -> Page("الكلمة") {
+        ActingGame.Phase.REVEAL -> Page("الكلمة", scroll = true) {
             CardBox(color = Surface1) {
                 Text(
                     "${g.teamName(g.turnTeam)} — الفريق ده بس اللي يخربش ويشوف",
@@ -114,7 +114,7 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
             Big("حفظت — ادّي الموبايل للخصم") { g.showToController() }
         }
 
-        ActingGame.Phase.PLAY -> Page("الخصم بيعدّ") {
+        ActingGame.Phase.PLAY -> Page("الخصم بيعدّ", scroll = true) {
             Text(
                 "${g.teamName(g.turnTeam)} بيمثلوا",
                 fontSize = 20.sp, fontWeight = FontWeight.Black,
@@ -143,7 +143,7 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
             )
         }
 
-        ActingGame.Phase.ROUND_OVER -> Page("خلص الدور") {
+        ActingGame.Phase.ROUND_OVER -> Page("خلص الدور", scroll = true) {
             CardBox(color = Surface1) {
                 Text(
                     if (g.roundWon == true) "${g.teamName(g.turnTeam)} جاب الكلمة! +1"

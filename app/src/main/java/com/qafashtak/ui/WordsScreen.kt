@@ -1,5 +1,6 @@
 package com.qafashtak.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,9 +10,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qafashtak.R
 import com.qafashtak.core.CustomWord
 import com.qafashtak.core.Difficulty
 import com.qafashtak.core.GameType
@@ -31,12 +34,12 @@ fun WordsScreen(onBack: () -> Unit) {
 
     fun clean(s: String) = s.replace("|", " ").replace("\n", " ").trim()
     fun commit(n: List<CustomWord>) { list = n; Prefs.saveCustom(n); WordBank.setCustom(n) }
-    fun emoji(g: GameType) = when (g) {
-        GameType.SPY -> "🕵️"
-        GameType.QAREBT -> "🎯"
-        GameType.ACTING -> "🎭"
-        GameType.LETTERS -> "🔤"
-        GameType.DICE -> "🎲"
+    fun gameIcon(g: GameType) = when (g) {
+        GameType.SPY -> R.drawable.ic_game_spy
+        GameType.QAREBT -> R.drawable.ic_game_qarebt
+        GameType.ACTING -> R.drawable.ic_game_acting
+        GameType.LETTERS -> R.drawable.ic_game_letters
+        GameType.DICE -> R.drawable.ic_game_dice
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Gold, unfocusedBorderColor = Line,
@@ -69,6 +72,7 @@ fun WordsScreen(onBack: () -> Unit) {
             text = ""
         }
         SectionLabel("كلماتك (${list.size})")
+        BodyList(Modifier.weight(1f)) {
         list.forEachIndexed { i, cw ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -76,8 +80,9 @@ fun WordsScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Image(painterResource(gameIcon(cw.game)), null, Modifier.size(18.dp))
                 Text(
-                    emoji(cw.game) + " " + cw.word.text + "  •  " +
+                    cw.word.text + "  •  " +
                         (if (cw.game == GameType.SPY) cw.word.category + "  •  " else "") + cw.word.difficulty.label,
                     Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White
                 )
@@ -85,8 +90,9 @@ fun WordsScreen(onBack: () -> Unit) {
                     Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(Color(0x33000000))
                         .clickableNoRipple { commit(list.filterIndexed { j, _ -> j != i }) },
                     contentAlignment = Alignment.Center
-                ) { Text("✕", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
+                ) { Image(painterResource(R.drawable.ic_close), null, Modifier.size(12.dp)) }
             }
+        }
         }
     }
 }

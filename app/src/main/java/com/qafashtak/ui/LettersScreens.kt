@@ -24,7 +24,7 @@ private fun avatarFor(i: Int): Int = Prefs.loadAvatars().getOrElse(i) { i % AVAT
 
 @Composable
 fun LettersConfigScreen(players: List<String>, excludedJudge: Int? = null, onStart: (LettersGame) -> Unit) {
-    Page("إعداد الحروف", badge = "${players.size} لاعبين") {
+    Page("إعداد الحروف", badge = "${players.size} لاعبين", scroll = true) {
         WordCard {
             Text("لعبة ستوب", fontSize = 19.sp, fontWeight = FontWeight.Black)
             Text("• اللعبة بتختار حكم عشوائي مرة واحدة بس للدور كله.", fontSize = 14.sp)
@@ -97,7 +97,7 @@ fun LettersPlayScreen(g: LettersGame, onFinish: (Screen) -> Unit) {
                     "كل إجابة = ${LettersGame.POINT_PER_ANSWER} نقط، وأول واحد يوصل ${LettersGame.TARGET} يكسب.",
                 fontSize = 13.sp, color = Muted, textAlign = TextAlign.Center
             )
-            PlayerScores(g, enabled = !spinning)
+            BodyList(Modifier.weight(1f)) { PlayerScores(g, enabled = !spinning) }
         }
 
         LettersGame.Phase.FINISHED -> Page("النتيجة") {
@@ -114,7 +114,6 @@ private fun JudgeBadge(name: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("⚖️", fontSize = 16.sp)
         Text("الحكم: $name", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold)
     }
 }

@@ -1,7 +1,7 @@
 package com.qafashtak.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,14 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.settings.Alerts
@@ -29,17 +30,21 @@ import kotlinx.coroutines.launch
 
 private val dicePanel = Color(0xFF1D5A7A)
 private val dicePanelDeep = Color(0xFF14364B)
+private const val DIE_SIZE = 170
 
 @Composable
-private fun Die(face: Int, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val s = this.size.minDimension
+private fun Die(face: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val s = minOf(size.width, size.height) * 0.92f
+        val left = (size.width - s) / 2f
+        val top = (size.height - s) / 2f
         drawRoundRect(
             color = Cream,
-            size = androidx.compose.ui.geometry.Size(s, s),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.22f, s * 0.22f)
+            topLeft = Offset(left, top),
+            size = Size(s, s),
+            cornerRadius = CornerRadius(s * 0.22f, s * 0.22f)
         )
-        val r = s * 0.085f
+        val r = s * 0.082f
         val a = s * 0.27f
         val b = s * 0.5f
         val c = s * 0.73f
@@ -55,7 +60,7 @@ private fun Die(face: Int, size: Dp, modifier: Modifier = Modifier) {
                 Offset(a, s * 0.8f), Offset(c, s * 0.8f)
             )
         }
-        pips.forEach { drawCircle(Ink, r, it) }
+        pips.forEach { drawCircle(Ink, r, Offset(left + it.x, top + it.y)) }
     }
 }
 
@@ -65,52 +70,54 @@ fun DiceScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var face by remember { mutableIntStateOf(6) }
     var rolling by remember { mutableStateOf(false) }
-    val scale = remember { Animatable(1f) }
-    val tilt = remember { Animatable(0f) }
+    val turn = remember { Animatable(0f) }
+    val lift = remember { Animatable(1f) }
 
     fun roll() {
         if (rolling) return
         rolling = true
-        Alerts.buzz(ctx, 25)
+        Alerts.buzz(ctx, 20)
         scope.launch {
-            repeat(7) { i ->
+            lift.animateTo(1.06f, tween(120))
+            repeat(3) {
+                turn.animateTo(90f, tween(130, easing = FastOutSlowInEasing))
                 face = (1..6).random()
-                tilt.animateTo(if (i % 2 == 0) 14f else -14f, tween(50))
-                delay(50)
+                turn.snapTo(-90f)
+                turn.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
+                delay(30)
             }
             face = (1..6).random()
-            scale.animateTo(1.12f, spring(dampingRatio = 0.35f, stiffness = 900f))
-            scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f))
-            tilt.animateTo(0f, tween(120))
+            turn.animateTo(90f, tween(150, easing = FastOutSlowInEasing))
+            face = (1..6).random()
+            turn.snapTo(-90f)
+            turn.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
+            lift.animateTo(1f, tween(120))
             Alerts.buzz(ctx, 55)
             rolling = false
         }
     }
 
-    Page("الزهر", onBack = onBack) {
-        Column(
-            Modifier.fillMaxWidth().height(440.dp).clip(RoundedCornerShape(28.dp))
+    Page("الزهر", onBack = onBack, bottom = { Big("ارمي") { roll() } }) {
+        Box(
+            Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(28.dp))
                 .background(Brush.verticalGradient(listOf(dicePanel, dicePanelDeep)))
                 .clickable { roll() },
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentAlignment = Alignment.Center
         ) {
             Die(
-                face, 190.dp,
-                Modifier.graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    rotationZ = tilt.value
+                face,
+                Modifier.size(DIE_SIZE.dp).graphicsLayer {
+                    rotationY = turn.value
+                    rotationZ = turn.value * 0.06f
+                    scaleX = lift.value
+                    scaleY = lift.value
+                    cameraDistance = 14f * density
                 }
             )
-            Spacer(Modifier.height(28.dp))
-            Text("$face", fontSize = 44.sp, fontWeight = FontWeight.Black, color = Color.White)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (rolling) "بتترمي..." else "دوس على النرد يترمي",
-                fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center
-            )
         }
-        Big("ارمي") { roll() }
+        Text(
+            if (rolling) "بتترمي..." else "دوس على النرد يترمي",
+            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted, textAlign = TextAlign.Center
+        )
     }
 }

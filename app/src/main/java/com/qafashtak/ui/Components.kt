@@ -1,5 +1,13 @@
 package com.qafashtak.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -23,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -31,6 +43,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +56,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.R
+import kotlinx.coroutines.delay
 
 val Gold = Color(0xFFF5B301)
 val GoldSoft = Color(0xFFFFD866)
@@ -64,52 +78,150 @@ val Line = Color(0x33FFFFFF)
 
 val rowColors = listOf(Pink, Blue, Color(0xFF5B3A8E), Green, Orange, Color(0xFF3B2B6B))
 
-/** shared purple stage: vertical gradient with faint diagonal stripes */
+/** the animated arcade stage taken from the design: layered gradients, drifting glows and diagonal stripes */
 @Composable
 fun Stage(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Deep, Violet, Magenta)))) {
+    val transition = rememberInfiniteTransition(label = "stage")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "drift"
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF0C2161),
+                    0.36f to Color(0xFF102A78),
+                    0.70f to Color(0xFF2C125E),
+                    1f to Color(0xFF5B1046)
+                ),
+                start = Offset.Zero,
+                end = Offset(900f, 1500f)
+            )
+        )
+    ) {
         Canvas(Modifier.fillMaxSize()) {
-            val step = size.width / 6f
-            var x = -size.height
-            while (x < size.width + size.height) {
-                drawLine(Color(0x10FFFFFF), Offset(x, 0f), Offset(x + size.height, size.height), strokeWidth = 12f)
-                x += step
+            val w = size.width
+            val h = size.height
+            fun glow(cx: Float, cy: Float, color: Color, alpha: Float) {
+                val radius = w * 0.72f
+                drawCircle(
+                    Brush.radialGradient(
+                        colors = listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)),
+                        center = Offset(cx, cy),
+                        radius = radius
+                    ),
+                    radius = radius,
+                    center = Offset(cx, cy)
+                )
             }
+            glow(w * 0.85f + drift * 14f, h * 0.15f - drift * 20f, Color(0xFF7C3AED), 0.30f + drift * 0.12f)
+            glow(w * 0.12f - drift * 16f, h * 0.78f + drift * 18f, Color(0xFFD946EF), 0.26f + drift * 0.10f)
+            glow(w * 0.82f, h * 0.88f, Color(0xFFFF4D5A), 0.18f)
+
+            rotate(degrees = -35f, pivot = Offset(w / 2f, h / 2f)) {
+                var x = -h
+                val step = 14f * density
+                while (x < w + h) {
+                    drawLine(Color(0x08FFFFFF), Offset(x, -h), Offset(x, h * 2f), strokeWidth = 2f * density)
+                    x += step
+                }
+            }
+            drawRoundRect(
+                color = Color(0x66A7F3D0),
+                topLeft = Offset(w * 0.92f, h * 0.02f),
+                size = Size(w * 0.16f, 4f * density),
+                cornerRadius = CornerRadius(4f * density)
+            )
         }
         content()
     }
 }
 
+/** coloured neon glow under a card, like the design's neon-* classes */
+fun Modifier.neon(color: Color, radius: Dp = 16.dp, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp)): Modifier =
+    this.shadow(radius, shape, clip = false, ambientColor = color.copy(alpha = 0.9f), spotColor = color)
+
+/** staggered fade-up entrance used across the design */
+@Composable
+fun Enter(index: Int = 0, content: @Composable BoxScope.() -> Unit) {
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 40L)
+        anim.animateTo(1f, tween(350, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
+    Box(Modifier.graphicsLayer { alpha = anim.value; translationY = (1f - anim.value) * 22f }, content = content)
+}
+
+@Composable
+private fun PageHeader(title: String, badge: String?, onBack: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) CircleBack(onBack) else Spacer(Modifier.size(44.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Text(title, fontSize = 26.sp, fontWeight = FontWeight.Black, color = Gold, textAlign = TextAlign.Center)
+        }
+        if (badge != null) Badge(badge) else Spacer(Modifier.size(44.dp))
+    }
+}
+
+/**
+ * Fixed header on top, one content area under it, and an optional pinned action
+ * at the bottom. The content area never scrolls as a whole unless scroll is on;
+ * a screen with a long list puts that list in its own scrolling column so
+ * everything else stays where it is.
+ */
 @Composable
 fun Page(
     title: String,
     badge: String? = null,
     onBack: (() -> Unit)? = null,
+    bottom: (@Composable () -> Unit)? = null,
+    scroll: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Stage {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
-        ) {
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) CircleBack(onBack) else Spacer(Modifier.size(44.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(title, fontSize = 28.sp, fontWeight = FontWeight.Black, color = Gold, textAlign = TextAlign.Center)
-                }
-                if (badge != null) Badge(badge) else Spacer(Modifier.size(44.dp))
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Spacer(Modifier.height(8.dp))
+                PageHeader(title, badge, onBack)
             }
-            Spacer(Modifier.height(10.dp))
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = content
-            )
-            Spacer(Modifier.height(28.dp))
+            if (scroll) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content
+                )
+            } else {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content
+                )
+            }
+            if (bottom != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) { bottom() }
+            }
         }
     }
+}
+
+/** the part of a screen that is allowed to scroll when it grows past the screen */
+@Composable
+fun BodyList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
 }
 
 @Composable
@@ -339,7 +451,7 @@ fun ScratchCard(onRevealed: () -> Unit, content: @Composable ColumnScope.() -> U
             }
             if (points.size < 4) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("اخربش هنا بصباعك ✋", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A3F5C))
+                    Text("اخربش هنا بصباعك", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A3F5C))
                 }
             }
         }

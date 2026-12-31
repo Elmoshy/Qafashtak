@@ -1,5 +1,6 @@
 package com.qafashtak.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,11 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qafashtak.R
 import com.qafashtak.core.Difficulty
 import com.qafashtak.qarebt.QarebtGame
 import com.qafashtak.settings.Alerts
@@ -28,7 +31,7 @@ private fun avatarFor(i: Int): Int = Prefs.loadAvatars().getOrElse(i) { i % AVAT
 fun QConfigScreen(players: List<String>, onStart: (QarebtGame) -> Unit) {
     var diff by remember { mutableStateOf(Difficulty.entries[Prefs.getInt("q_diff", 0).coerceIn(0, 2)]) }
     var q by remember { mutableIntStateOf(Prefs.getInt("q_count", 5).coerceIn(1, 20)) }
-    Page("إعداد قربت", badge = "${players.size} لاعبين") {
+    Page("إعداد قربت", badge = "${players.size} لاعبين", scroll = true) {
         Stepper("أسئلة كل لاعب", q, 1, 20) { q = it }
         ChipRow("الصعوبة", Difficulty.entries, diff, { it.label }) { diff = it }
         Spacer(Modifier.height(4.dp))
@@ -43,7 +46,9 @@ fun QConfigScreen(players: List<String>, onStart: (QarebtGame) -> Unit) {
 fun QRevealScreen(g: QarebtGame, onDone: () -> Unit) {
     val ctx = LocalContext.current
     var revealed by remember { mutableStateOf(false) }
-    Page("كلمة الجولة") {
+    Page("كلمة الجولة", bottom = {
+        Big("حفظت الكلمة يلا نلعب", enabled = revealed) { onDone() }
+    }) {
         CardBox(color = Surface1) {
             Avatar(avatarFor(g.owner), 60.dp)
             Text(
@@ -54,7 +59,6 @@ fun QRevealScreen(g: QarebtGame, onDone: () -> Unit) {
         ScratchCard(onRevealed = { revealed = true; Alerts.buzz(ctx, 60) }) {
             Text(g.word.text, fontSize = 42.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         }
-        Big("حفظت الكلمة يلا نلعب", enabled = revealed) { onDone() }
     }
 }
 
@@ -82,8 +86,14 @@ fun QPlayScreen(g: QarebtGame, onFinish: (Screen) -> Unit) {
                     .border(1.dp, Line, RoundedCornerShape(50))
                     .clickableNoRipple { g.undo() },
                 contentAlignment = Alignment.Center
-            ) { Text("↩ تراجع عن آخر سؤال", color = Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Image(painterResource(R.drawable.ic_undo), null, Modifier.size(18.dp))
+                    Text("تراجع عن آخر سؤال", color = Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
         }
+        BodyList(Modifier.weight(1f)) {
         g.order.forEach { i ->
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -108,6 +118,7 @@ fun QPlayScreen(g: QarebtGame, onFinish: (Screen) -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 

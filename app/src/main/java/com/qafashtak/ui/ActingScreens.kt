@@ -132,11 +132,11 @@ fun ActingPlayScreen(g: ActingGame, onFinish: (Screen) -> Unit) {
                     Text("آخر ${g.attemptsLeft} محاولات!", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Red)
                 }
             }
-            Big("صح") { Alerts.buzz(ctx, 80); g.guessed() }
-            Big("عدّي / سؤال جديد", container = Surface1, content = OnSurface) {
-                Alerts.buzz(ctx, 25)
-                g.skip()
-            }
+            PairButtons(
+                "صح", "عدّي / سؤال جديد",
+                onOk = { g.guessed() },
+                onNo = { g.skip() }
+            )
             Text(
                 "الكلمة مخفية عن الخصم عشان اللعبة تبقى عادلة.",
                 fontSize = 12.sp, color = Muted, textAlign = TextAlign.Center

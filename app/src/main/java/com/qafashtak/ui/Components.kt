@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.R
+import com.qafashtak.settings.Sound
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val Gold = Color(0xFFF5B301)
 val GoldSoft = Color(0xFFFFD866)
@@ -61,12 +64,18 @@ val Cream = Color(0xFFFFF3DC)
 val Deep = Color(0xFF1E1145)
 val Violet = Color(0xFF3B1D5E)
 val Magenta = Color(0xFF7A2B7F)
+val VioletA = Color(0xFF8B5CF6)
+val VioletB = Color(0xFF6B2FB5)
+val CyberBg = Color(0xFF05070C)
+val Cyan = Color(0xFF22D3EE)
+val NeonPink = Color(0xFFFF2E97)
+val PanelBg = Color(0x9E0A061A)
 val Surface1 = Color(0xFF3A2063)
 val Surface2 = Color(0xFF4A2A78)
 val OnSurface = Color(0xFFF4F6FF)
 val Muted = Color(0xFFC9CFEA)
-val Green = Color(0xFF2E9E5F)
-val Red = Color(0xFFD64550)
+val Green = Color(0xFF31A24C)
+val Red = Color(0xFFE05B49)
 val Blue = Color(0xFF3E7FD0)
 val Pink = Color(0xFFC0508B)
 val Orange = Color(0xFFC0492F)
@@ -82,28 +91,17 @@ fun Stage(content: @Composable BoxScope.() -> Unit) {
             val w = size.width
             val h = size.height
             drawRect(
-                Brush.linearGradient(
-                    colorStops = arrayOf(
-                        0f to Color(0xFF251C58),
-                        0.18f to Color(0xFF2A1A58),
-                        0.36f to Color(0xFF311654),
-                        0.54f to Color(0xFF3A1352),
-                        0.72f to Color(0xFF4A1150),
-                        0.88f to Color(0xFF5A104C),
-                        1f to Color(0xFF6C0F4A)
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(w * 2.4f, h)
-                )
-            )
-            drawCircle(
                 Brush.radialGradient(
-                    colors = listOf(Color(0x598E1258), Color(0x008E1258)),
-                    center = Offset(w * 0.85f, h * 0.9f),
-                    radius = w * 0.75f
-                ),
-                radius = w * 0.75f,
-                center = Offset(w * 0.85f, h * 0.9f)
+                    colorStops = arrayOf(
+                        0f to Color(0xFF3B1670),
+                        0.28f to Color(0xFF2A1059),
+                        0.52f to Color(0xFF4A0F55),
+                        0.78f to Color(0xFF8C1157),
+                        1f to Color(0xFFB01257)
+                    ),
+                    center = Offset(w * 0.5f, -h * 0.1f),
+                    radius = maxOf(w * 1.15f, h * 0.95f)
+                )
             )
             val pivot = Offset(w / 2f, h / 2f)
             rotate(degrees = -45f, pivot = pivot) {
@@ -288,18 +286,123 @@ fun Badge(text: String, dot: Boolean = false) {
     }
 }
 
+/** الزر الأخضر الأساسي في التصميم — أو لون مسطّح لو اتحدد */
 @Composable
 fun Big(
     text: String, enabled: Boolean = true,
-    container: Color = Gold, content: Color = Ink, onClick: () -> Unit
-) = Button(
-    onClick, Modifier.fillMaxWidth().height(56.dp), enabled = enabled,
-    shape = RoundedCornerShape(50),
-    colors = ButtonDefaults.buttonColors(
-        containerColor = container, contentColor = content,
-        disabledContainerColor = Color(0x33FFFFFF), disabledContentColor = Color(0x88FFFFFF)
-    )
-) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Black) }
+    container: Color? = null, content: Color = Color.White, onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val brush = when (container) {
+        null -> Brush.verticalGradient(listOf(Color(0xFF3FB861), Color(0xFF2A9349)))
+        else -> Brush.verticalGradient(listOf(container, container))
+    }
+    Box(
+        Modifier.fillMaxWidth().height(58.dp).clip(shape)
+            .background(
+                if (enabled) brush
+                else Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x22FFFFFF)))
+            )
+            .then(if (container != null) Modifier.border(1.4.dp, Color(0x40FFFFFF), shape) else Modifier)
+            .clickable(enabled = enabled) { Sound.tap(); onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold,
+            color = if (enabled) content else Color(0x99FFFFFF)
+        )
+    }
+}
+
+/** زوج أزرار صح/عدّل — أخضر و أحمر جنب بعض */
+@Composable
+fun PairButtons(
+    okText: String, noText: String,
+    okEnabled: Boolean = true, noEnabled: Boolean = true,
+    onOk: () -> Unit, onNo: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PairButton(
+            okText, okEnabled,
+            Brush.verticalGradient(listOf(Color(0xFF3FB861), Color(0xFF2A9349))),
+            Modifier.weight(1f)
+        ) { Sound.ok(); onOk() }
+        PairButton(
+            noText, noEnabled,
+            Brush.verticalGradient(listOf(Color(0xFFEA6B58), Color(0xFFD14A38))),
+            Modifier.weight(1f)
+        ) { Sound.no(); onNo() }
+    }
+}
+
+@Composable
+private fun PairButton(
+    text: String, enabled: Boolean, brush: Brush, modifier: Modifier, onClick: () -> Unit
+) {
+    Box(
+        modifier.height(58.dp).clip(RoundedCornerShape(18.dp))
+            .background(
+                if (enabled) brush
+                else Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x22FFFFFF)))
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+    }
+}
+
+/** بلاطة بصورة حقيقية: كارت اللعبة في الرئيسية وبنك الكلمات في الجاسوس */
+@Composable
+fun PhotoTile(
+    title: String, subtitle: String?, photo: Int, color: Color,
+    modifier: Modifier = Modifier, wide: Boolean = false, onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val chip = if (wide) 78.dp else 86.dp
+    if (wide) {
+        Row(
+            modifier.fillMaxWidth().heightIn(min = 118.dp).clip(shape).background(color)
+                .border(1.dp, Color(0x24FFFFFF), shape)
+                .clickable { Sound.tap(); onClick() }.padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            PhotoChip(photo, chip)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                subtitle?.let { Text(it, fontSize = 12.sp, color = Color(0xD9FFFFFF)) }
+            }
+        }
+    } else {
+        Column(
+            modifier.heightIn(min = 132.dp).clip(shape).background(color)
+                .border(1.dp, Color(0x24FFFFFF), shape)
+                .clickable { Sound.tap(); onClick() }.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            PhotoChip(photo, chip)
+            Spacer(Modifier.height(8.dp))
+            Text(title, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            subtitle?.let { Text(it, fontSize = 12.sp, color = Color(0xD9FFFFFF), textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+@Composable
+private fun PhotoChip(photo: Int, size: Dp) {
+    Box(
+        Modifier.size(size).graphicsLayer { rotationZ = -2f; translationY = -6f }
+            .clip(RoundedCornerShape(20.dp)).background(Color(0xFF0E1024))
+            .border(3.dp, Color.White, RoundedCornerShape(20.dp))
+    ) {
+        Image(
+            painterResource(photo), null, Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+    }
+}
 
 /** flat rounded purple card */
 @Composable
@@ -349,17 +452,17 @@ fun PlayerRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().height(64.dp).clip(shape).background(color)
+        Modifier.fillMaxWidth().height(70.dp).shadow(10.dp, shape).clip(shape).background(color)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Avatar(avatar, 44.dp)
+        Avatar(avatar, 50.dp)
         Text(
-            name, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Black,
+            name, Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold,
             color = Color.White, maxLines = 1
         )
         trailing?.invoke()
@@ -434,57 +537,55 @@ fun <T> ChipRow(label: String, items: List<T>, selected: T, name: (T) -> String,
     }
 }
 
-/** scratch-off card: the content hides under a silver layer until you scribble on it */
+/** الكارت البنفسجي اللي بيتقلب — بيخفي الدور أو الكلمة لحد ما صاحبه يدوس عليه */
 @Composable
 fun ScratchCard(onRevealed: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val rot = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var flipped by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
-    val points = remember { mutableStateListOf<Offset>() }
-    var cells by remember { mutableStateOf(setOf<Int>()) }
-    var revealed by remember { mutableStateOf(false) }
-    var box by remember { mutableStateOf(IntSize.Zero) }
-
-    fun scratch(p: Offset) {
-        if (revealed) return
-        points.add(p)
-        if (box.width > 0 && box.height > 0) {
-            val cx = (p.x / box.width * 8).toInt().coerceIn(0, 7)
-            val cy = (p.y / box.height * 5).toInt().coerceIn(0, 4)
-            cells = cells + (cy * 8 + cx)
-            if (cells.size >= 14) { revealed = true; onRevealed() }
-        }
-    }
-
     Box(
-        Modifier.fillMaxWidth().height(220.dp).clip(shape).background(Cream)
-            .border(2.dp, Gold, shape).onSizeChanged { box = it }
+        Modifier.fillMaxWidth().height(360.dp)
+            .graphicsLayer { rotationY = rot.value; cameraDistance = 18f * density }
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(VioletA, VioletB)))
+            .border(1.5.dp, Color(0x59FFFFFF), shape)
+            .clickable(enabled = !flipped) {
+                Sound.flip()
+                flipped = true
+                onRevealed()
+                scope.launch {
+                    rot.animateTo(180f, tween(620, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+                }
+            },
+        contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides Ink) {
+        if (rot.value <= 90f) {
             Column(
-                Modifier.fillMaxSize().padding(18.dp),
+                Modifier.fillMaxSize().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Image(
+                    painterResource(R.drawable.logo), null,
+                    Modifier.size(118.dp), contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("دوس هنا", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("تشوف دورك", fontSize = 15.sp, color = Color(0xCCFFFFFF))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "تأكد إن مفيش حد بيبص في الشاشة",
+                    fontSize = 12.sp, color = Color(0x99FFFFFF), textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 content = content
             )
-        }
-        if (!revealed) {
-            Canvas(
-                Modifier.fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { scratch(it) },
-                            onDrag = { change, _ -> change.consume(); scratch(change.position) }
-                        )
-                    }
-            ) {
-                drawRect(Brush.linearGradient(listOf(Color(0xFFC9CCD6), Color(0xFF8E93A6), Color(0xFFD5D8E0))))
-                points.forEach { drawCircle(Color.Black, 44f, it, blendMode = BlendMode.Clear) }
-            }
-            if (points.size < 4) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("اخربش هنا بصباعك", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF3A3F5C))
-                }
-            }
         }
     }
 }

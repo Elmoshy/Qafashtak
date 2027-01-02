@@ -25,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -47,6 +49,7 @@ import com.qafashtak.core.GameType
 import com.qafashtak.letters.LettersGame
 import com.qafashtak.qarebt.QarebtGame
 import com.qafashtak.settings.Alerts
+import com.qafashtak.settings.Sound
 import com.qafashtak.settings.Prefs
 import com.qafashtak.spy.SpyGame
 import kotlin.random.Random
@@ -153,40 +156,73 @@ private fun GameTile(game: GameType, modifier: Modifier = Modifier, onClick: () 
 @Composable
 fun HomeScreen(onPick: (GameType) -> Unit, onWords: () -> Unit) = Page("", scroll = true) {
     Enter(0) {
-        Image(painterResource(R.drawable.logo_home), null, Modifier.height(168.dp), contentScale = ContentScale.Fit)
+        Image(painterResource(R.drawable.logo_home), null, Modifier.height(118.dp), contentScale = ContentScale.Fit)
     }
     Enter(1) {
-        Text("اختار اللعبة", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Gold)
+        Text("اختار اللعبة", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xD9FFFFFF))
     }
-    Enter(2) { GameRow(GameType.SPY) { onPick(GameType.SPY) } }
+    Enter(2) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PhotoTile(
+                "الجاسوس", "٣+ لاعبين • نقاش وتصويت", R.drawable.ph_spy, Color(0xFFC2427F),
+                Modifier.weight(1f)
+            ) { onPick(GameType.SPY) }
+            PhotoTile(
+                "قربت", "٢+ لاعبين • تخمين", R.drawable.ph_qr, Color(0xFF2E9BD6),
+                Modifier.weight(1f)
+            ) { onPick(GameType.QAREBT) }
+        }
+    }
     Enter(3) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GameTile(GameType.QAREBT, Modifier.weight(1f)) { onPick(GameType.QAREBT) }
-            GameTile(GameType.ACTING, Modifier.weight(1f)) { onPick(GameType.ACTING) }
+            PhotoTile(
+                "التمثيل", "فريقين • تمثيل", R.drawable.ph_act, Color(0xFF2E9E5B),
+                Modifier.weight(1f)
+            ) { onPick(GameType.ACTING) }
+            PhotoTile(
+                "الحروف", "٣+ لاعبين • تحدي ستوب", R.drawable.ph_let, Color(0xFF7B4FA8),
+                Modifier.weight(1f)
+            ) { onPick(GameType.LETTERS) }
         }
     }
-    Enter(4) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GameTile(GameType.LETTERS, Modifier.weight(1f)) { onPick(GameType.LETTERS) }
-            GameTile(GameType.DICE, Modifier.weight(1f)) { onPick(GameType.DICE) }
-        }
-    }
+    Enter(4) { DiceTile { onPick(GameType.DICE) } }
     Enter(5) {
-    Box(
-        Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(50)).background(Surface1)
-            .border(1.5.dp, Gold, RoundedCornerShape(50)).clickable(onClick = onWords),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Image(
-                painterResource(R.drawable.ic_words), null,
-                Modifier.size(22.dp).graphicsLayer { alpha = 1f }
-            )
-            Text("كلماتي", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Gold)
+        Box(
+            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(18.dp))
+                .background(Color(0x1AFFFFFF)).border(1.6.dp, Color(0x57FFFFFF), RoundedCornerShape(18.dp))
+                .clickable { Sound.tap(); onWords() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("كلماتي", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
-    }
     }
     Spacer(Modifier.height(20.dp))
+}
+
+/** الزهر بيفضل الشريحة الغامقة بأيقونة الزهر الذهبية زي القديم — مش صورة */
+@Composable
+private fun DiceTile(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 112.dp).clip(shape).background(Color(0xFFD98324))
+            .border(1.dp, Color(0x24FFFFFF), shape)
+            .clickable { Sound.tap(); onClick() }.padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            Modifier.size(78.dp).graphicsLayer { rotationZ = -3f }
+                .clip(RoundedCornerShape(20.dp)).background(Color(0xFF0E1024))
+                .border(3.dp, Color.White, RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(painterResource(R.drawable.ic_game_dice), null, Modifier.size(50.dp))
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text("الزهر", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("٢+ لاعبين • رمية زهر", fontSize = 12.sp, color = Color(0xD9FFFFFF))
+        }
+    }
 }
 
 @Composable
@@ -344,16 +380,69 @@ fun SetupScreen(game: GameType, onNext: (List<String>) -> Unit) {
     }
 }
 
-/** shared "pass the phone" gate shown before every private screen */
+/** شاشة تمرير الموبايل — كارت سايبر داكن بحواف سماوي ووردي */
 @Composable
 fun PassGate(name: String, avatar: Int, onReady: () -> Unit) {
-    CardBox(color = Surface1) {
-        Avatar(avatar, 84.dp)
-        Text("إدّي الموبايل لـ", fontSize = 16.sp, color = Muted)
-        Text(name, fontSize = 30.sp, fontWeight = FontWeight.Black, color = Gold, textAlign = TextAlign.Center)
-        Text("تأكد إن مفيش حد بيبص في الشاشة", fontSize = 13.sp, color = Muted)
-    }
+    LaunchedEffect(name) { Sound.pass() }
+    CyberPass(name)
     Big("أنا جاهز") { onReady() }
+}
+
+@Composable
+private fun CyberPass(name: String) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CyberBg)
+            .border(1.dp, Color(0xFF141C2B), RoundedCornerShape(14.dp))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "ادي الموبايل لـ $name عشان يعرف دوره ولا لا!",
+                fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                textAlign = TextAlign.Center, lineHeight = 32.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("متوريهوش لحد", fontSize = 13.sp, color = Color(0x8CFFFFFF))
+        }
+        Corner(Alignment.TopStart, Cyan, right = false, bottom = false)
+        Corner(Alignment.TopEnd, NeonPink, right = true, bottom = false)
+        Corner(Alignment.BottomStart, Cyan, right = false, bottom = true)
+        Corner(Alignment.BottomEnd, NeonPink, right = true, bottom = true)
+        Gem(Modifier.align(Alignment.BottomCenter).offset(y = 10.dp))
+    }
+}
+
+@Composable
+private fun BoxScope.Corner(alignment: Alignment, color: Color, right: Boolean, bottom: Boolean) {
+    Canvas(Modifier.align(alignment).padding(8.dp).size(28.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 3.dp.toPx()
+        val x0 = if (right) w else 0f
+        val y0 = if (bottom) h else 0f
+        val x1 = if (right) 0f else w
+        val y1 = if (bottom) 0f else h
+        drawLine(color, Offset(x0, y0), Offset(x1, y0), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(color, Offset(x0, y0), Offset(x0, y1), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun Gem(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(34.dp, 22.dp)) {
+        val w = size.width
+        val h = size.height
+        val left = Path().apply {
+            moveTo(w / 2f, 0f); lineTo(w / 2f, h); lineTo(0f, h / 2f); close()
+        }
+        val right = Path().apply {
+            moveTo(w / 2f, 0f); lineTo(w, h / 2f); lineTo(w / 2f, h); close()
+        }
+        drawPath(left, Cyan)
+        drawPath(right, NeonPink)
+    }
 }
 
 @Composable
@@ -375,7 +464,7 @@ private fun Confetti() {
 @Composable
 fun ResultScreen(r: Screen.Result, onHome: () -> Unit, onReplay: (Screen) -> Unit) {
     val ctx = LocalContext.current
-    LaunchedEffect(Unit) { Alerts.buzz(ctx, 250) }
+    LaunchedEffect(Unit) { Sound.win() }
     Stage {
         Confetti()
         Column(

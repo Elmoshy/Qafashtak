@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qafashtak.R
-import com.qafashtak.settings.Alerts
+import com.qafashtak.settings.Sound
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,7 +78,7 @@ fun DiceScreen(onBack: () -> Unit) {
     fun roll() {
         if (rolling) return
         rolling = true
-        Alerts.buzz(ctx, 20)
+        Sound.dice()
         scope.launch {
             lift.animateTo(1.06f, tween(110))
             repeat(4) {
@@ -90,7 +90,7 @@ fun DiceScreen(onBack: () -> Unit) {
             }
             face = (1..6).random()
             lift.animateTo(1f, tween(140))
-            Alerts.buzz(ctx, 55)
+            Sound.land()
             rolling = false
         }
     }

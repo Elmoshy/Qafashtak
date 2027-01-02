@@ -32,30 +32,24 @@ private val catColors = listOf(Color(0xFF4B2E83), Color(0xFFA03A5A), Color(0xFF1
 
 private fun avatarFor(i: Int): Int = Prefs.loadAvatars().getOrElse(i) { i % AVATAR_COUNT }
 
-private fun catIcon(c: String) = when {
-    c.contains("مكان") -> R.drawable.ic_cat_places
-    c.contains("اكل") || c.contains("أكل") -> R.drawable.ic_cat_food
-    c.contains("حيوان") -> R.drawable.ic_cat_animals
-    c.contains("مهن") -> R.drawable.ic_cat_jobs
-    c.contains("جهاز") || c.contains("أجهزة") || c.contains("اجهزة") || c.contains("أدوات") -> R.drawable.ic_cat_devices
-    c.contains("رياض") -> R.drawable.ic_cat_sports
-    else -> R.drawable.ic_cat_generic
+private fun catPhoto(c: String) = when {
+    c.contains("مكان") -> R.drawable.ph_places
+    c.contains("اكل") || c.contains("أكل") -> R.drawable.ph_food
+    c.contains("حيوان") -> R.drawable.ph_animals
+    c.contains("مهن") -> R.drawable.ph_jobs
+    c.contains("جهاز") || c.contains("أجهزة") || c.contains("اجهزة") || c.contains("أدوات") -> R.drawable.ph_electronics
+    c.contains("رياض") -> R.drawable.ph_sports
+    else -> R.drawable.ph_random
 }
 
 @Composable
 private fun CategoryTile(name: String, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Box(
-        modifier.height(96.dp).clip(shape).background(color)
-            .border(if (selected) 2.dp else 1.dp, if (selected) Gold else Color(0x33FFFFFF), shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+        modifier.clip(shape)
+            .border(if (selected) 2.5.dp else 0.dp, if (selected) Gold else Color.Transparent, shape)
     ) {
-        Image(
-            painterResource(catIcon(name)), null,
-            Modifier.size(58.dp).graphicsLayer { alpha = 0.34f }
-        )
-        Text(name, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
+        PhotoTile(name, null, catPhoto(name), color, Modifier.fillMaxWidth(), false, onClick)
     }
 }
 
@@ -115,40 +109,22 @@ fun SpyRevealScreen(g: SpyGame, onDone: () -> Unit) {
         if (!shown) PassGate(g.players[idx], avatarFor(idx)) { shown = true; revealed = false }
         else {
             key(i) {
-                CardBox(
-                    modifier = Modifier.clickable {
-                        revealed = !revealed
-                        if (revealed) Alerts.buzz(ctx, 40)
-                    },
-                    color = Surface2
-                ) {
-                    if (!revealed) {
-                        Image(
-                            painterResource(R.drawable.ic_game_spy), null,
-                            Modifier.size(44.dp).graphicsLayer { alpha = 0.85f }
-                        )
-                        Text(
-                            "دوس هنا عشان تشوف دورك",
-                            fontSize = 17.sp, fontWeight = FontWeight.Black, color = OnSurface, textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "تأكد إن مفيش حد بيبص في الشاشة",
-                            fontSize = 13.sp, color = Muted, textAlign = TextAlign.Center
-                        )
-                    } else if (g.isSpy(idx)) {
-                        Text("إنت الجاسوس!", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Red)
+                ScratchCard(onRevealed = { revealed = true }) {
+                    if (g.isSpy(idx)) {
+                        Text("إنت الجاسوس!", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color(0xFFFFD866))
                         Text(
                             "حاول تفهم المكان من كلامهم ومتتقفش!",
-                            fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center
                         )
                         val others = g.spyNames().filter { it != g.players[idx] }
                         if (others.isNotEmpty())
-                            Text("الجواسيس معاك: ${others.joinToString(" و ")}", fontSize = 14.sp, textAlign = TextAlign.Center)
-                        Text("دوس تاني عشان تخفي", fontSize = 12.sp, color = Muted)
+                            Text(
+                                "الجواسيس معاك: ${others.joinToString(" و ")}",
+                                fontSize = 14.sp, color = Color.White, textAlign = TextAlign.Center
+                            )
                     } else {
-                        Text("الكلمة السرية", fontSize = 15.sp, color = Muted)
-                        Text(g.word.text, fontSize = 38.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                        Text("دوس تاني عشان تخفي", fontSize = 12.sp, color = Muted)
+                        Text("الكلمة السرية", fontSize = 15.sp, color = Color(0xCCFFFFFF))
+                        Text(g.word.text, fontSize = 38.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
                     }
                 }
             }
